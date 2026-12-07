@@ -1,0 +1,1696 @@
+---
+{
+ "cellIdPreamble": "cell-",
+ "tagConfig": {
+  "legend": [
+   "Mostrar tráfico"
+  ],
+  "color": "#7eb6ff",
+  "highlightRgbFactor": 1,
+  "lowlightAlphaFactor": 1,
+  "condensed": true
+ },
+ "cells": {
+  "sede:grp-a-suc": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "sede:grp-a-dc": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "sede:grp-b-suc": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "sede:grp-b-dc": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pc-a:eth1:ce1:ether3": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce1:ether3:pc-a:eth1": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce1:ether2:pe1:ether2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe1:ether2:ce1:ether2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe1:ether3:p:ether2": {
+   "dataRef": "estado:PE1 — P1",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:PE1 — P1']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P1",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:PE1 — P1:tx": {
+   "dataRef": "tasa:PE1 — P1:tx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:PE1 — P1:tx",
+     "medicion:PE1 — P1"
+    ],
+    "formulas": [
+     "v = data['tasa:PE1 — P1:tx']",
+     "m = data['medicion:PE1 — P1']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('PE1→P1 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P1",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:p:ether2:pe1:ether3": {
+   "dataRef": "estado:PE1 — P1",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:PE1 — P1']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P1",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:PE1 — P1:rx": {
+   "dataRef": "tasa:PE1 — P1:rx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:PE1 — P1:rx",
+     "medicion:PE1 — P1"
+    ],
+    "formulas": [
+     "v = data['tasa:PE1 — P1:rx']",
+     "m = data['medicion:PE1 — P1']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('P1→PE1 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P1",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe1:ether4:p2:ether4": {
+   "dataRef": "estado:PE1 — P2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:PE1 — P2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:PE1 — P2:tx": {
+   "dataRef": "tasa:PE1 — P2:tx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:PE1 — P2:tx",
+     "medicion:PE1 — P2"
+    ],
+    "formulas": [
+     "v = data['tasa:PE1 — P2:tx']",
+     "m = data['medicion:PE1 — P2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('PE1→P2 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:p2:ether4:pe1:ether4": {
+   "dataRef": "estado:PE1 — P2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:PE1 — P2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:PE1 — P2:rx": {
+   "dataRef": "tasa:PE1 — P2:rx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:PE1 — P2:rx",
+     "medicion:PE1 — P2"
+    ],
+    "formulas": [
+     "v = data['tasa:PE1 — P2:rx']",
+     "m = data['medicion:PE1 — P2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('P2→PE1 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:p:ether4:p2:ether2": {
+   "dataRef": "estado:P1 — P2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:P1 — P2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:P1 — P2:tx": {
+   "dataRef": "tasa:P1 — P2:tx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:P1 — P2:tx",
+     "medicion:P1 — P2"
+    ],
+    "formulas": [
+     "v = data['tasa:P1 — P2:tx']",
+     "m = data['medicion:P1 — P2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('P1→P2 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:p2:ether2:p:ether4": {
+   "dataRef": "estado:P1 — P2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:P1 — P2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:P1 — P2:rx": {
+   "dataRef": "tasa:P1 — P2:rx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:P1 — P2:rx",
+     "medicion:P1 — P2"
+    ],
+    "formulas": [
+     "v = data['tasa:P1 — P2:rx']",
+     "m = data['medicion:P1 — P2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('P2→P1 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:p:ether3:pe2:ether2": {
+   "dataRef": "estado:P1 — PE2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:P1 — PE2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:P1 — PE2:tx": {
+   "dataRef": "tasa:P1 — PE2:tx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:P1 — PE2:tx",
+     "medicion:P1 — PE2"
+    ],
+    "formulas": [
+     "v = data['tasa:P1 — PE2:tx']",
+     "m = data['medicion:P1 — PE2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('P1→PE2 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe2:ether2:p:ether3": {
+   "dataRef": "estado:P1 — PE2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:P1 — PE2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:P1 — PE2:rx": {
+   "dataRef": "tasa:P1 — PE2:rx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:P1 — PE2:rx",
+     "medicion:P1 — PE2"
+    ],
+    "formulas": [
+     "v = data['tasa:P1 — PE2:rx']",
+     "m = data['medicion:P1 — PE2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('PE2→P1 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:p2:ether3:pe2:ether4": {
+   "dataRef": "estado:P2 — PE2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:P2 — PE2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P2%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:P2 — PE2:tx": {
+   "dataRef": "tasa:P2 — PE2:tx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:P2 — PE2:tx",
+     "medicion:P2 — PE2"
+    ],
+    "formulas": [
+     "v = data['tasa:P2 — PE2:tx']",
+     "m = data['medicion:P2 — PE2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('P2→PE2 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P2%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe2:ether4:p2:ether3": {
+   "dataRef": "estado:P2 — PE2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#7d8796",
+      "level": 1
+     },
+     {
+      "color": "#3b4350",
+      "level": 3
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "e = data['estado:P2 — PE2']",
+     "n = equalText(typeOf(e), 'number') ? e : 3"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "stroke-dasharray": "n == 3 ? '3 7' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P2%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "tasa:P2 — PE2:rx": {
+   "dataRef": "tasa:P2 — PE2:rx",
+   "tags": [
+    "Mostrar tráfico"
+   ],
+   "label": {
+    "separator": "replace",
+    "bespokeDataRef": "t"
+   },
+   "bespoke": {
+    "dataRefs": [
+     "tasa:P2 — PE2:rx",
+     "medicion:P2 — PE2"
+    ],
+    "formulas": [
+     "v = data['tasa:P2 — PE2:rx']",
+     "m = data['medicion:P2 — PE2']",
+     "ok = equalText(typeOf(v), 'number')",
+     "n = ok ? v : 0",
+     "bits = concat(string(round(n)), ' bit/s')",
+     "kbits = concat(string(round(n / 100) / 10), ' kbit/s')",
+     "mbits = concat(string(round(n / 10000) / 100), ' Mbit/s')",
+     "u = n < 1000 ? bits : (n < 1000000 ? kbits : mbits)",
+     "sm = equalText(typeOf(m), 'number') ? (m == 0 ? 'sin medición' : 'sin datos') : 'sin datos'",
+     "t = concat('PE2→P2 ', ok ? u : sm)"
+    ],
+    "drives": [
+     {
+      "elementName": "text",
+      "attribsSet": {
+       "visibility": "equalText(utils.highlighterSelection, 'Mostrar tráfico') ? 'visible' : 'hidden'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P2%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe2:ether3:ce2:ether2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce2:ether2:pe2:ether3": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce2:ether3:srv-a:eth1": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:srv-a:eth1:ce2:ether3": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pc-b:eth1:ce-b1:ether3": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce-b1:ether3:pc-b:eth1": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce-b1:ether2:pe1:ether5": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe1:ether5:ce-b1:ether2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:pe2:ether5:ce-b2:ether2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce-b2:ether2:pe2:ether5": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:ce-b2:ether3:srv-b:eth1": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "link_id:srv-b:eth1:ce-b2:ether3": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "camino:PE1 — P1": {
+   "dataRef": "papel:PE1 — P1",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#3b4350",
+      "level": 0
+     },
+     {
+      "color": "#3d8bff",
+      "level": 3
+     },
+     {
+      "color": "#b36bff",
+      "level": 4
+     },
+     {
+      "color": "#f5b82e",
+      "level": 5
+     },
+     {
+      "color": "#3d8bff",
+      "level": 6
+     },
+     {
+      "color": "#b36bff",
+      "level": 7
+     },
+     {
+      "color": "#f5b82e",
+      "level": 8
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "v = data['papel:PE1 — P1']",
+     "n = equalText(typeOf(v), 'number') ? v : 0"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "visibility": "n >= 3 ? 'visible' : 'hidden'",
+       "stroke-dasharray": "n >= 6 ? '14 10' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P1",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "camino:P1 — P2": {
+   "dataRef": "papel:P1 — P2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#3b4350",
+      "level": 0
+     },
+     {
+      "color": "#3d8bff",
+      "level": 3
+     },
+     {
+      "color": "#b36bff",
+      "level": 4
+     },
+     {
+      "color": "#f5b82e",
+      "level": 5
+     },
+     {
+      "color": "#3d8bff",
+      "level": 6
+     },
+     {
+      "color": "#b36bff",
+      "level": 7
+     },
+     {
+      "color": "#f5b82e",
+      "level": 8
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "v = data['papel:P1 — P2']",
+     "n = equalText(typeOf(v), 'number') ? v : 0"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "visibility": "n >= 3 ? 'visible' : 'hidden'",
+       "stroke-dasharray": "n >= 6 ? '14 10' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "camino:P2 — PE2": {
+   "dataRef": "papel:P2 — PE2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#3b4350",
+      "level": 0
+     },
+     {
+      "color": "#3d8bff",
+      "level": 3
+     },
+     {
+      "color": "#b36bff",
+      "level": 4
+     },
+     {
+      "color": "#f5b82e",
+      "level": 5
+     },
+     {
+      "color": "#3d8bff",
+      "level": 6
+     },
+     {
+      "color": "#b36bff",
+      "level": 7
+     },
+     {
+      "color": "#f5b82e",
+      "level": 8
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "v = data['papel:P2 — PE2']",
+     "n = equalText(typeOf(v), 'number') ? v : 0"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "visibility": "n >= 3 ? 'visible' : 'hidden'",
+       "stroke-dasharray": "n >= 6 ? '14 10' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P2%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "camino:PE1 — P2": {
+   "dataRef": "papel:PE1 — P2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#3b4350",
+      "level": 0
+     },
+     {
+      "color": "#3d8bff",
+      "level": 3
+     },
+     {
+      "color": "#b36bff",
+      "level": 4
+     },
+     {
+      "color": "#f5b82e",
+      "level": 5
+     },
+     {
+      "color": "#3d8bff",
+      "level": 6
+     },
+     {
+      "color": "#b36bff",
+      "level": 7
+     },
+     {
+      "color": "#f5b82e",
+      "level": 8
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "v = data['papel:PE1 — P2']",
+     "n = equalText(typeOf(v), 'number') ? v : 0"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "visibility": "n >= 3 ? 'visible' : 'hidden'",
+       "stroke-dasharray": "n >= 6 ? '14 10' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "camino:P1 — PE2": {
+   "dataRef": "papel:P1 — PE2",
+   "strokeColor": {
+    "thresholds": [
+     {
+      "color": "#3b4350",
+      "level": 0
+     },
+     {
+      "color": "#3d8bff",
+      "level": 3
+     },
+     {
+      "color": "#b36bff",
+      "level": 4
+     },
+     {
+      "color": "#f5b82e",
+      "level": 5
+     },
+     {
+      "color": "#3d8bff",
+      "level": 6
+     },
+     {
+      "color": "#b36bff",
+      "level": 7
+     },
+     {
+      "color": "#f5b82e",
+      "level": 8
+     }
+    ]
+   },
+   "bespoke": {
+    "formulas": [
+     "v = data['papel:P1 — PE2']",
+     "n = equalText(typeOf(v), 'number') ? v : 0"
+    ],
+    "drives": [
+     {
+      "elementName": "path",
+      "attribsSet": {
+       "visibility": "n >= 3 ? 'visible' : 'hidden'",
+       "stroke-dasharray": "n >= 6 ? '14 10' : 'none'"
+      }
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:pe1": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=$__all&var-router=PE1&var-vrf=$__all",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:p": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=$__all&var-router=P1&var-vrf=$__all",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:pe2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=$__all&var-router=PE2&var-vrf=$__all",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:p2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-protocolo=$__all&var-router=P2&var-vrf=$__all",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:ce1": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:ce2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:ce-b1": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:ce-b2": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:pc-a": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:srv-a": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:pc-b": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "nodo:srv-b": {
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe1:ether2": {
+   "dataRef": "bgp:PE1:CUST · empresa A",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe1:ether3": {
+   "dataRef": "puerto:PE1:ether3",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P1",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "p:ether2": {
+   "dataRef": "puerto:P1:ether2",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P1",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe1:ether4": {
+   "dataRef": "puerto:PE1:ether4",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "p2:ether4": {
+   "dataRef": "puerto:P2:ether4",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=PE1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "p:ether4": {
+   "dataRef": "puerto:P1:ether4",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "p2:ether2": {
+   "dataRef": "puerto:P2:ether2",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20P2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "p:ether3": {
+   "dataRef": "puerto:P1:ether3",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe2:ether2": {
+   "dataRef": "puerto:PE2:ether2",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P1%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "p2:ether3": {
+   "dataRef": "puerto:P2:ether3",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P2%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe2:ether4": {
+   "dataRef": "puerto:PE2:ether4",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-enlace?orgId=1&var-enlace=P2%20%E2%80%94%20PE2",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe2:ether3": {
+   "dataRef": "bgp:PE2:CUST · empresa A",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=A&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST%20%C2%B7%20empresa%20A",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe1:ether5": {
+   "dataRef": "bgp:PE1:CUST_B · empresa B",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  },
+  "pe2:ether5": {
+   "dataRef": "bgp:PE2:CUST_B · empresa B",
+   "fillColor": {
+    "thresholds": [
+     {
+      "color": "#e5484d",
+      "level": 0
+     },
+     {
+      "color": "#2e9d57",
+      "level": 1
+     },
+     {
+      "color": "#e5484d",
+      "level": 2
+     },
+     {
+      "color": "#5b6573",
+      "level": 3
+     }
+    ]
+   },
+   "link": {
+    "url": "/d/l3vpn-detalle?orgId=1&var-empresa=B&var-protocolo=eBGP&var-router=$__all&var-vrf=CUST_B%20%C2%B7%20empresa%20B",
+    "params": "all",
+    "sameTab": true
+   }
+  }
+ }
+}

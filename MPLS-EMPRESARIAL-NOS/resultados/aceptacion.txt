@@ -1,0 +1,53 @@
+Registro de la variante mpls-nos en esta VM. 2026-12-03.
+CHR 7.24.5 (stable), kind mikrotik_chr, licencia free. Sin imagen Nokia.
+
+1. Recursos en reposo, con el laboratorio FRR también encendido
+   Cada CHR: 314–330 MiB. CPU docker 3,7–7,3 % de un núcleo.
+   pc ~1 MiB, srv ~13 MiB. Colector 21 MiB, Prometheus 17 MiB, Grafana 43 MiB.
+   VM: 5,1 GiB usados de 31 GiB. Disco Docker: 14 G de 47 G.
+   Guest PE1: version 7.24.5, board CHR x86_64, total-memory 512 MiB.
+
+2. Vecindades
+   Colector --una-vez: 31 filas l3vpn_sesion_estado en 1, cero en 0, 2 o 3.
+   OSPF Full en las diez, LDP OPERATIONAL en las diez, BFD up en las seis,
+   VPNv4 Established, cuatro eBGP Established.
+   LDP no trae l3vpn_sesion_segundos.
+   BFD P1–P2: desired-tx 200ms, required-min-rx 200ms, multiplier 5, hold 1s.
+   Métrica OSPF a 10.255.255.3/32: 31 por 10.0.12.1%ether3.
+   P1 no tiene 10.10, 10.20 ni 10.202 en su tabla.
+
+3. HTTP a 10.20.20.10
+   pc-a: 200 {"empresa": "A", "estado": "ok"}
+   pc-b: 200 {"empresa": "B", "estado": "ok"}
+
+4. Prefijo solo de B y prefijo no autorizado
+   pc-a a 10.202.20.10: Errno 101. ICMP net unreachable desde 192.168.1.0 (PE1).
+   pc-b a 10.202.20.10: 200 {"empresa": "B", "estado": "ok"}.
+   10.99.99.0/24 anunciado por CE1: en el RIB de PE1, filtered=true,
+   contribution=filtered. No entra en /ip/route. Regla y blackhole retirados.
+
+5. Etiquetas, ida 10.10.10.10 -> 10.20.20.10
+   PE1 eth2: label 19 + label 16 [S]
+   P1 eth3:  label 20 + label 16 [S]
+   P2 eth2:  label 16 [S]
+   Colector: CUST transporte 19 VPN 16; CUST_B transporte 19 VPN 17.
+
+6. Corte P1–P2 (netem loss 100 en p eth3 y p2 eth1)
+   Con BFD: 1860 ms, 4665 ms y 2425 ms hasta métrica 71 por 10.0.14.1.
+   salud de A = 200 en los tres, ya con el respaldo instalado.
+   Ping de 5 s durante el corte: 28 %, 84 % y 44 % de pérdida.
+   Sin BFD, adyacencia Full antes del corte: 31191 ms. salud de A = 200.
+   Un 304 ms previo no es válido: use-bfd=no ya había movido la ruta.
+   Al terminar: métrica 31, BFD up, use-bfd=yes en las seis plantillas.
+   Grafana sigue muestreando cada 15 s; estas cifras son del ensayo.
+
+7. Prometheus vía Grafana 11.6.3 en 127.0.0.1:3001
+   l3vpn_camino_metrica = 31
+   l3vpn_camino_estado = 1, salto 10.0.12.1, interfaz ether3, extremo P1
+   l3vpn_servicio_estado A=1 B=1
+   l3vpn_bfd_estado = 1, peer 10.0.24.1, interfaz ether4
+   count(l3vpn_sesion_estado==1) = 31
+   count(l3vpn_sesion_estado!=1) sin series
+   VRF CUST 19/16 y CUST_B 19/17, ambas instaladas
+   Camino activo: PE1—P1, P1—P2 y P2—PE2
+   Tableros cargados: Operación, Detalle de protocolos, Recursos de la VM.

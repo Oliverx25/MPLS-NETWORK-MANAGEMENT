@@ -1,0 +1,779 @@
+{
+  "uid": "l3vpn-enlace",
+  "title": "Detalle del enlace",
+  "description": "Interfaces, estado e histórico RX/TX de un enlace del núcleo. Se abre desde el mapa con el rango y la zona horaria de la portada.",
+  "tags": [
+    "l3vpn"
+  ],
+  "timezone": "America/Mexico_City",
+  "editable": false,
+  "graphTooltip": 1,
+  "liveNow": false,
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "version": 1,
+  "fiscalYearStartMonth": 0,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "1h"
+    ],
+    "hidden": false
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "enlace",
+        "label": "Enlace",
+        "type": "custom",
+        "query": "PE1 — P1,P1 — P2,P2 — PE2,PE1 — P2,P1 — PE2",
+        "options": [
+          {
+            "selected": true,
+            "text": "PE1 — P1",
+            "value": "PE1 — P1"
+          },
+          {
+            "selected": false,
+            "text": "P1 — P2",
+            "value": "P1 — P2"
+          },
+          {
+            "selected": false,
+            "text": "P2 — PE2",
+            "value": "P2 — PE2"
+          },
+          {
+            "selected": false,
+            "text": "PE1 — P2",
+            "value": "PE1 — P2"
+          },
+          {
+            "selected": false,
+            "text": "P1 — PE2",
+            "value": "P1 — PE2"
+          }
+        ],
+        "current": {
+          "selected": true,
+          "text": "PE1 — P1",
+          "value": "PE1 — P1"
+        },
+        "includeAll": false,
+        "allValue": null,
+        "multi": false,
+        "hide": 0,
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Volver a Operación",
+      "type": "link",
+      "icon": "apps",
+      "tooltip": "Volver a Operación",
+      "url": "/d/l3vpn-operacion",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "asDropdown": false
+    },
+    {
+      "title": "Detalle de protocolos",
+      "type": "link",
+      "icon": "apps",
+      "tooltip": "Detalle de protocolos",
+      "url": "/d/l3vpn-detalle",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "asDropdown": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Estado del enlace",
+      "description": "Interfaces, estado OSPF de los dos extremos e histórico RX/TX del extremo medido. El mapa abre esta vista con el enlace elegido; el rango y la zona horaria se copian de la portada.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 0
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_estado{enlace=~\"$enlace\"}\nand ignoring (enlace, papel, trafico)\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "Enlace",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_enlace_en_camino{enlace=~\"$enlace\"}\nand ignoring (enlace, origen)\n((time() - l3vpn_camino_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "{{origen}}",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(\n  (sum(rate(l3vpn_enlace_bytes_total{enlace=~\"$enlace\",sentido=\"rx\"}[1m])) * 8)\n  or\n  ((l3vpn_enlace_medicion{enlace=~\"$enlace\"} == 0) * -1)\n)\nand on()\n(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool 50) == 1)",
+          "legendFormat": "RX",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(\n  (sum(rate(l3vpn_enlace_bytes_total{enlace=~\"$enlace\",sentido=\"tx\"}[1m])) * 8)\n  or\n  ((l3vpn_enlace_medicion{enlace=~\"$enlace\"} == 0) * -1)\n)\nand on()\n(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool 50) == 1)",
+          "legendFormat": "TX",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 18
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "disponible",
+                        "color": "#2e7d32",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "caído",
+                        "color": "#c62828",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Sin datos",
+                        "color": "#546e7a",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "en el camino",
+                        "color": "#005aff",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "fuera del camino",
+                        "color": "#546e7a",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "noValue",
+                "value": "Sin datos"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "Sin medición",
+                        "color": "#546e7a"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "noValue",
+                "value": "Sin datos"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "Sin medición",
+                        "color": "#546e7a"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Extremos OSPF",
+      "description": "Cada fila es la vista local de un extremo. «disponible» en la tarjeta exige Full en los dos. Extremos por enlace: PE1 — P1: PE1 ether3 ↔ P1 ether2 · P1 — P2: P1 ether4 ↔ P2 ether2 · P2 — PE2: P2 ether3 ↔ PE2 ether4 · PE1 — P2: PE1 ether4 ↔ P2 ether4 · P1 — PE2: P1 ether3 ↔ PE2 ether2.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 16,
+        "x": 8,
+        "y": 0
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "l3vpn_ospf_vecino{inventario=\"si\"}\nand on()\n((time() - l3vpn_detalle_muestra_timestamp_seconds) < 50)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Router",
+            "desc": false
+          }
+        ],
+        "footer": {
+          "show": false
+        },
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "filters": [
+              {
+                "fieldName": "router",
+                "config": {
+                  "id": "regex",
+                  "options": {
+                    "value": "^(PE1|PE2|P1|P2)$"
+                  }
+                }
+              }
+            ],
+            "type": "include",
+            "match": "any"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "job": true,
+              "instance": true,
+              "inventario": true
+            },
+            "renameByName": {
+              "router": "Router",
+              "vecino": "Vecino",
+              "interfaz": "Interfaz",
+              "estado": "Estado"
+            },
+            "indexByName": {
+              "router": 0,
+              "interfaz": 1,
+              "vecino": 2,
+              "estado": 3
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "^(Full|OPERATIONAL|Established)$",
+                      "result": {
+                        "text": "$1",
+                        "color": "#2e7d32",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": ".+",
+                      "result": {
+                        "text": "$0",
+                        "color": "#c62828",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "RX / TX del extremo medido",
+      "description": "Bit/s del contador de un solo extremo. No se suma el otro. Sin medición: esa interfaz no publicó contador.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "transparent": false,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (sentido, extremo, interfaz) (\n  rate(l3vpn_enlace_bytes_total{enlace=~\"$enlace\"}[1m])\n) * 8\n* on() group_left()\n(((time() - l3vpn_collector_muestra_timestamp_seconds) < bool 50) == 1)",
+          "legendFormat": "{{sentido}} · {{extremo}} {{interfaz}}",
+          "instant": false,
+          "range": true,
+          "interval": "15s",
+          "exemplar": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "timezone": [
+          "America/Mexico_City"
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "unit": "bps",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "spanNulls": false,
+            "insertNulls": 20000,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "axisColorMode": "text",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#546e7a",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rx · PE1 ether3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#005aff"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tx · PE1 ether3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#4fc3f7"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rx · P1 ether4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#005aff"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tx · P1 ether4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#4fc3f7"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rx · P2 ether3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#005aff"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tx · P2 ether3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#4fc3f7"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rx · PE1 ether4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6a1b9a"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tx · PE1 ether4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ce93d8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rx · P1 ether3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f9a825"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tx · P1 ether3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ffe082"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

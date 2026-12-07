@@ -1,0 +1,23 @@
+2026-12-03T08:05:23+00:00
+=== ANTES ===
+               total        used        free      shared  buff/cache   available
+Mem:           32090        2107       28783           2        1601       29983
+Swap:           4095           0        4095
+ 08:05:23 up 15 min,  1 user,  load average: 0,23, 0,33, 0,23
+Filesystem                         Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-ubuntu--lv   47G   13G   31G  30% /
+mpls-observabilidad-colector-1 25.9MiB / 31.34GiB 0.01%
+mpls-observabilidad-grafana-1 267.3MiB / 31.34GiB 0.15%
+mpls-observabilidad-prometheus-1 89.73MiB / 31.34GiB 0.02%
+clab-mpls-empresa-srv-b 11.96MiB / 31.34GiB 0.48%
+clab-mpls-empresa-p 22.66MiB / 31.34GiB 1.72%
+clab-mpls-empresa-ce2 22.27MiB / 31.34GiB 0.63%
+clab-mpls-empresa-pe2 31.45MiB / 31.34GiB 0.29%
+clab-mpls-empresa-ce-b1 17.57MiB / 31.34GiB 0.65%
+clab-mpls-empresa-pe1 33.04MiB / 31.34GiB 0.18%
+clab-mpls-empresa-ce-b2 17.14MiB / 31.34GiB 0.70%
+clab-mpls-empresa-srv-a 12.85MiB / 31.34GiB 0.42%
+clab-mpls-empresa-pc-a 1.082MiB / 31.34GiB 0.00%
+clab-mpls-empresa-pc-b 3.363MiB / 31.34GiB 0.00%
+clab-mpls-empresa-ce1 19.95MiB / 31.34GiB 0.62%
+clab-mpls-empresa-p2 20.69MiB / 31.34GiB 2.17%

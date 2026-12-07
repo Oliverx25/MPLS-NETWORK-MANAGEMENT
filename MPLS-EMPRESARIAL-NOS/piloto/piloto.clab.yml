@@ -1,0 +1,89 @@
+# Piloto de plano de datos. Una VRF (empresa A) y un P en tránsito.
+# Sirve para ver un paquete de cliente encapsulado en MPLS y el swap
+# de la etiqueta de transporte antes de desplegar los ocho routers.
+# Red de gestión distinta de mpls-empresa (172.20.21.0/24) y de la
+# variante completa (172.20.22.0/24).
+name: mpls-nos-piloto
+
+mgmt:
+  network: mpls-nos-piloto-mgmt
+  ipv4-subnet: 172.20.23.0/24
+
+topology:
+  kinds:
+    mikrotik_chr:
+      image: mikrotik/chr:7.24.5
+      env:
+        MEM: "512"
+        CPUS: "1"
+        CHR_BOOT_WAIT: "900"
+
+  nodes:
+    pe1:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.23.11
+      startup-config: configs/pe1.rsc
+      labels:
+        topoViewer-role: pe
+    p:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.23.12
+      startup-config: configs/p.rsc
+      labels:
+        topoViewer-role: dcgw
+    pe2:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.23.13
+      startup-config: configs/pe2.rsc
+      labels:
+        topoViewer-role: pe
+    ce1:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.23.21
+      startup-config: configs/ce1.rsc
+      labels:
+        topoViewer-role: rgw
+    ce2:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.23.22
+      startup-config: configs/ce2.rsc
+      labels:
+        topoViewer-role: rgw
+    pc-a:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.23.31
+      entrypoint: /bin/sh
+      cmd: /usr/local/bin/arranque.sh
+      labels:
+        topoViewer-role: client
+      binds:
+        - ../../MPLS-EMPRESARIAL/apps/pedidos:/opt/pedidos:ro
+        - ../../MPLS-EMPRESARIAL/scripts/arranque.sh:/usr/local/bin/arranque.sh:ro
+    srv-a:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.23.32
+      entrypoint: /bin/sh
+      cmd: /usr/local/bin/arranque.sh
+      env:
+        EMPRESA: A
+      labels:
+        topoViewer-role: server
+      binds:
+        - ../../MPLS-EMPRESARIAL/apps/pedidos:/opt/pedidos:ro
+        - ../../MPLS-EMPRESARIAL/scripts/arranque.sh:/usr/local/bin/arranque.sh:ro
+
+  links:
+    - endpoints: ["pc-a:eth1", "ce1:ether3"]
+      mtu: 1600
+    - endpoints: ["ce1:ether2", "pe1:ether2"]
+      mtu: 1600
+    - endpoints: ["pe1:ether3", "p:ether2"]
+      mtu: 1600
+    - endpoints: ["p:ether3", "pe2:ether2"]
+      mtu: 1600
+    - endpoints: ["pe2:ether3", "ce2:ether2"]
+      mtu: 1600
+    - endpoints: ["ce2:ether3", "srv-a:eth1"]
+      mtu: 1600

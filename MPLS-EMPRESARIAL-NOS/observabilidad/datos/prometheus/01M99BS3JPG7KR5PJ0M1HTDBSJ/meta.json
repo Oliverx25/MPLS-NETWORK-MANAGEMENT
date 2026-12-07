@@ -1,0 +1,17 @@
+{
+	"ulid": "01M99BS3JPG7KR5PJ0M1HTDBSJ",
+	"minTime": 1796673603643,
+	"maxTime": 1796680800000,
+	"stats": {
+		"numSamples": 90414,
+		"numSeries": 289,
+		"numChunks": 722
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M99BS3JPG7KR5PJ0M1HTDBSJ"
+		]
+	},
+	"version": 1
+}

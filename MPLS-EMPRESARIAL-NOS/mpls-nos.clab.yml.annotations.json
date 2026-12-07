@@ -1,0 +1,544 @@
+{
+  "freeTextAnnotations": [
+    {
+      "id": "title",
+      "text": "## L3VPN empresarial · RouterOS",
+      "position": {
+        "x": 8,
+        "y": -111
+      },
+      "fontSize": 16,
+      "fontColor": "#7ec8ff",
+      "backgroundColor": "transparent",
+      "fontWeight": "bold",
+      "fontStyle": "normal",
+      "textDecoration": "none",
+      "textAlign": "left",
+      "fontFamily": "inherit",
+      "zIndex": 4
+    },
+    {
+      "id": "subtitle",
+      "text": "Dos empresas usan las mismas LAN. El pedido va PE1 → P → P2 → PE2 (costos 10+10+10, con BFD).\nAtajo PE1–P2: costo 60. Respaldo P–PE2: costo 90. Grafana en 127.0.0.1:3001.",
+      "position": {
+        "x": 8,
+        "y": -66
+      },
+      "fontSize": 12,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontWeight": "normal",
+      "fontStyle": "normal",
+      "textDecoration": "none",
+      "textAlign": "left",
+      "fontFamily": "inherit",
+      "width": 920,
+      "height": 54,
+      "zIndex": 4
+    },
+    {
+      "id": "addr-pc-a",
+      "text": "10.10.10.10",
+      "position": {
+        "x": 36,
+        "y": 168
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-a-suc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-ce1",
+      "text": "AS 65101",
+      "position": {
+        "x": 236,
+        "y": 168
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-a-suc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-ce2",
+      "text": "AS 65102",
+      "position": {
+        "x": 1280,
+        "y": 168
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-a-dc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-srv-a",
+      "text": "10.20.20.10",
+      "position": {
+        "x": 1480,
+        "y": 168
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-a-dc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-pc-b",
+      "text": "10.10.10.10",
+      "position": {
+        "x": 36,
+        "y": 640
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-b-suc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-ce-b1",
+      "text": "AS 65201",
+      "position": {
+        "x": 236,
+        "y": 640
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-b-suc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-ce-b2",
+      "text": "AS 65202",
+      "position": {
+        "x": 1280,
+        "y": 640
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-b-dc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-srv-b",
+      "text": "10.20.20.10",
+      "position": {
+        "x": 1480,
+        "y": 640
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "groupId": "grp-b-dc",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-pe1",
+      "text": "10.255.255.1",
+      "position": {
+        "x": 364.5,
+        "y": 322
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-pe2",
+      "text": "10.255.255.3",
+      "position": {
+        "x": 1105.0212638004132,
+        "y": 318
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-p",
+      "text": "P1 · 10.255.255.2",
+      "position": {
+        "x": 719.5,
+        "y": 45.5
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "zIndex": 3
+    },
+    {
+      "id": "addr-p2",
+      "text": "P2 · 10.255.255.4",
+      "position": {
+        "x": 719.5,
+        "y": 631.7401996673389
+      },
+      "fontSize": 11,
+      "fontColor": "#8b97a8",
+      "backgroundColor": "transparent",
+      "fontFamily": "monospace",
+      "zIndex": 3
+    }
+  ],
+  "freeShapeAnnotations": [],
+  "trafficRateAnnotations": [
+    {
+      "id": "traffic-pe1-ether3",
+      "position": {
+        "x": 548,
+        "y": 168
+      },
+      "label": "principal",
+      "nodeId": "pe1",
+      "interfaceName": "ether3",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 100,
+      "borderWidth": 0,
+      "borderRadius": 11,
+      "width": 72,
+      "height": 22
+    },
+    {
+      "id": "traffic-p-ether4",
+      "position": {
+        "x": 812,
+        "y": 300
+      },
+      "label": "p-p2",
+      "nodeId": "p",
+      "interfaceName": "ether4",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 100,
+      "borderWidth": 0,
+      "borderRadius": 11,
+      "width": 72,
+      "height": 22
+    },
+    {
+      "id": "traffic-p2-ether3",
+      "position": {
+        "x": 900,
+        "y": 448
+      },
+      "label": "hacia-pe2",
+      "nodeId": "p2",
+      "interfaceName": "ether3",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 100,
+      "borderWidth": 0,
+      "borderRadius": 11,
+      "width": 72,
+      "height": 22
+    },
+    {
+      "id": "traffic-pe1-ether4",
+      "position": {
+        "x": 548,
+        "y": 468
+      },
+      "label": "atajo",
+      "nodeId": "pe1",
+      "interfaceName": "ether4",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 100,
+      "borderWidth": 0,
+      "borderRadius": 11,
+      "width": 72,
+      "height": 22
+    },
+    {
+      "id": "traffic-p-ether3",
+      "position": {
+        "x": 900,
+        "y": 168
+      },
+      "label": "respaldo",
+      "nodeId": "p",
+      "interfaceName": "ether3",
+      "mode": "text",
+      "textMetric": "tx",
+      "backgroundOpacity": 100,
+      "borderWidth": 0,
+      "borderRadius": 11,
+      "width": 72,
+      "height": 22
+    },
+    {
+      "id": "traffic-pc-a-eth1",
+      "position": {
+        "x": 112,
+        "y": 58
+      },
+      "label": "lan-a",
+      "nodeId": "pc-a",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "groupId": "grp-a-suc",
+      "backgroundOpacity": 100,
+      "borderWidth": 0,
+      "borderRadius": 11,
+      "width": 72,
+      "height": 22
+    },
+    {
+      "id": "traffic-pc-b-eth1",
+      "position": {
+        "x": 112,
+        "y": 530
+      },
+      "label": "lan-b",
+      "nodeId": "pc-b",
+      "interfaceName": "eth1",
+      "mode": "text",
+      "textMetric": "tx",
+      "groupId": "grp-b-suc",
+      "backgroundOpacity": 100,
+      "borderWidth": 0,
+      "borderRadius": 11,
+      "width": 72,
+      "height": 22
+    }
+  ],
+  "scriptButtonAnnotations": [],
+  "groupStyleAnnotations": [
+    {
+      "id": "grp-a-suc",
+      "name": "Empresa A · sucursal · VRF CUST",
+      "level": "1",
+      "position": {
+        "x": 8,
+        "y": 24
+      },
+      "width": 400,
+      "height": 200,
+      "borderColor": "#1b8a5a",
+      "borderWidth": 1,
+      "borderStyle": "solid",
+      "borderRadius": 12,
+      "labelColor": "#7dceaa",
+      "labelPosition": "top-left",
+      "zIndex": -1
+    },
+    {
+      "id": "grp-a-dc",
+      "name": "Empresa A · centro de datos · VRF CUST",
+      "level": "1",
+      "position": {
+        "x": 1252,
+        "y": 24
+      },
+      "width": 400,
+      "height": 200,
+      "borderColor": "#1b8a5a",
+      "borderWidth": 1,
+      "borderStyle": "solid",
+      "borderRadius": 12,
+      "labelColor": "#7dceaa",
+      "labelPosition": "top-left",
+      "zIndex": -1
+    },
+    {
+      "id": "grp-b-suc",
+      "name": "Empresa B · sucursal · VRF CUST_B",
+      "level": "1",
+      "position": {
+        "x": 8,
+        "y": 500
+      },
+      "width": 400,
+      "height": 210,
+      "borderColor": "#c45c26",
+      "borderWidth": 1,
+      "borderStyle": "solid",
+      "borderRadius": 12,
+      "labelColor": "#e0b07a",
+      "labelPosition": "top-left",
+      "zIndex": -1
+    },
+    {
+      "id": "grp-b-dc",
+      "name": "Empresa B · centro de datos · VRF CUST_B",
+      "level": "1",
+      "position": {
+        "x": 1252,
+        "y": 500
+      },
+      "width": 400,
+      "height": 210,
+      "borderColor": "#c45c26",
+      "borderWidth": 1,
+      "borderStyle": "solid",
+      "borderRadius": 12,
+      "labelColor": "#e0b07a",
+      "labelPosition": "top-left",
+      "zIndex": -1
+    }
+  ],
+  "networkNodeAnnotations": [],
+  "nodeAnnotations": [
+    {
+      "id": "pe1",
+      "position": {
+        "x": 480,
+        "y": 310
+      },
+      "icon": "pe",
+      "iconColor": "#5B8DEF"
+    },
+    {
+      "id": "pe2",
+      "position": {
+        "x": 1040,
+        "y": 310
+      },
+      "icon": "pe",
+      "iconColor": "#5B8DEF"
+    },
+    {
+      "id": "p",
+      "position": {
+        "x": 760,
+        "y": 88
+      },
+      "icon": "dcgw",
+      "iconColor": "#9EC1FF"
+    },
+    {
+      "id": "p2",
+      "position": {
+        "x": 760,
+        "y": 560
+      },
+      "icon": "dcgw",
+      "iconColor": "#9EC1FF"
+    },
+    {
+      "id": "pc-a",
+      "position": {
+        "x": 36,
+        "y": 88
+      },
+      "icon": "client",
+      "iconColor": "#3DDC97",
+      "groupId": "grp-a-suc"
+    },
+    {
+      "id": "ce1",
+      "position": {
+        "x": 236,
+        "y": 88
+      },
+      "icon": "rgw",
+      "iconColor": "#3DDC97",
+      "groupId": "grp-a-suc"
+    },
+    {
+      "id": "ce2",
+      "position": {
+        "x": 1280,
+        "y": 88
+      },
+      "icon": "rgw",
+      "iconColor": "#3DDC97",
+      "groupId": "grp-a-dc"
+    },
+    {
+      "id": "srv-a",
+      "position": {
+        "x": 1480,
+        "y": 88
+      },
+      "icon": "server",
+      "iconColor": "#3DDC97",
+      "groupId": "grp-a-dc"
+    },
+    {
+      "id": "pc-b",
+      "position": {
+        "x": 36,
+        "y": 560
+      },
+      "icon": "client",
+      "iconColor": "#FFB020",
+      "groupId": "grp-b-suc"
+    },
+    {
+      "id": "ce-b1",
+      "position": {
+        "x": 236,
+        "y": 560
+      },
+      "icon": "rgw",
+      "iconColor": "#FFB020",
+      "groupId": "grp-b-suc"
+    },
+    {
+      "id": "ce-b2",
+      "position": {
+        "x": 1280,
+        "y": 560
+      },
+      "icon": "rgw",
+      "iconColor": "#FFB020",
+      "groupId": "grp-b-dc"
+    },
+    {
+      "id": "srv-b",
+      "position": {
+        "x": 1480,
+        "y": 560
+      },
+      "icon": "server",
+      "iconColor": "#FFB020",
+      "groupId": "grp-b-dc"
+    }
+  ],
+  "edgeAnnotations": [],
+  "aliasEndpointAnnotations": [],
+  "viewerSettings": {
+    "nodeStyle": "boxed",
+    "style": "telemetry-style",
+    "linkLabelMode": "telemetry-style",
+    "lastNonTelemetryLinkLabelMode": "show-all",
+    "nodeBoxSpacing": "default",
+    "linkStyle": "straight",
+    "linkCurvature": 0.35,
+    "mgmtNetworkBadge": "hover",
+    "showNodeCpu": false,
+    "telemetryNodeSizePx": 40,
+    "telemetryInterfaceSizePercent": 100,
+    "showRateLabels": true,
+    "autoCreateTrafficRateAnnotations": false,
+    "animateTraffic": true,
+    "gridLineWidth": 0.5,
+    "gridStyle": "dotted",
+    "gridColor": null,
+    "gridBgColor": null
+  }
+}

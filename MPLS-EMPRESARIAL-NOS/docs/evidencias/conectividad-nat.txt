@@ -1,0 +1,123 @@
+=== API y ping intraempresa ===
+200
+{"empresa": "A", "estado": "ok"}
+200
+{"empresa": "B", "estado": "ok"}
+--- ping A a srv A ---
+PING 10.20.20.10 (10.20.20.10): 56 data bytes
+64 bytes from 10.20.20.10: seq=0 ttl=60 time=10.755 ms
+64 bytes from 10.20.20.10: seq=1 ttl=60 time=3.557 ms
+
+--- 10.20.20.10 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 3.557/7.156/10.755 ms
+--- ping B a srv B ---
+PING 10.20.20.10 (10.20.20.10): 56 data bytes
+64 bytes from 10.20.20.10: seq=0 ttl=60 time=13.264 ms
+64 bytes from 10.20.20.10: seq=1 ttl=60 time=4.662 ms
+
+--- 10.20.20.10 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 4.662/8.963/13.264 ms
+--- ping A a 10.202.20.10 (debe perderse) ---
+PING 10.202.20.10 (10.202.20.10): 56 data bytes
+
+--- 10.202.20.10 ping statistics ---
+2 packets transmitted, 0 packets received, 100% packet loss
+--- ping B a 10.202.20.10 ---
+PING 10.202.20.10 (10.202.20.10): 56 data bytes
+64 bytes from 10.202.20.10: seq=0 ttl=60 time=9.176 ms
+64 bytes from 10.202.20.10: seq=1 ttl=60 time=3.736 ms
+
+--- 10.202.20.10 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 3.736/6.456/9.176 ms
+--- srv-a a 10.10.10.10 ---
+PING 10.10.10.10 (10.10.10.10): 56 data bytes
+64 bytes from 10.10.10.10: seq=0 ttl=60 time=9.467 ms
+64 bytes from 10.10.10.10: seq=1 ttl=60 time=4.074 ms
+
+--- 10.10.10.10 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 4.074/6.770/9.467 ms
+--- srv-b a 10.10.10.10 ---
+PING 10.10.10.10 (10.10.10.10): 56 data bytes
+64 bytes from 10.10.10.10: seq=0 ttl=60 time=5.716 ms
+64 bytes from 10.10.10.10: seq=1 ttl=60 time=4.347 ms
+
+--- 10.10.10.10 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 4.347/5.031/5.716 ms
+
+=== DORA pc-a ===
+nsenter: cannot open /proc/1597270/ns/net: Permission denied
+--: line 30: /home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/docs/evidencias/dora-pc-a.pcap: No such file or directory
+pcap bytes 
+--- direccion tras DORA ---
+135: eth1@if136: <BROADCAST,MULTICAST,UP,LOWER_UP,M-DOWN> mtu 1600 qdisc noqueue state UP 
+    inet 10.10.10.10/24 scope global eth1
+       valid_lft forever preferred_lft forever
+default via 172.20.22.1 dev eth0 
+10.10.10.0/24 dev eth1 scope link  src 10.10.10.10 
+10.20.20.0/24 via 10.10.10.1 dev eth1  src 10.10.10.10 
+10.202.20.10 via 10.10.10.1 dev eth1  src 10.10.10.10 
+172.20.22.0/24 dev eth0 scope link  src 172.20.22.31 
+203.0.113.0/24 via 10.10.10.1 dev eth1  src 10.10.10.10 
+
+=== renovacion SIGUSR1 ===
+cat: can't open '/tmp/udhcpc.pid': No such file or directory
+sh: you need to specify whom to kill
+nsenter: cannot open /proc/1597270/ns/net: Permission denied
+--: line 50: /home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/docs/evidencias/renovacion-pc-a.pcap: No such file or directory
+pcap renovacion bytes 
+--- default tras renovar ---
+default via 172.20.22.1 dev eth0 
+
+=== NAT contadores y capturas A ===
+REGLA_ANTES
+{'chain': 'srcnat', 'action': 'masquerade', 'out-interface': 'ether4', 'src-address': '10.10.10.0/24', 'comment': 'sucursal-a-inet', 'packets': '0', 'bytes': '0'}
+RUTA_DEFAULT_CE1
+0.0.0.0/0 172.20.22.1@mgmt true
+PREFIJO_EXTERNO_EN_PE1
+pe1 no tiene 203.0.113 ni 198.51.100
+nsenter: cannot open /proc/1597206/ns/net: Permission denied
+nsenter: cannot open /proc/1597270/ns/net: Permission denied
+HTTP pc-a -> 203.0.113.10
+origen=203.0.113.1 destino=203.0.113.10
+--- captura LAN ---
+--- captura inet eth1 ---
+
+=== ping MPLS sin NAT, con captura ===
+ANTES_MPLS 1 60
+nsenter: cannot open /proc/1597270/ns/net: Permission denied
+nsenter: cannot open /proc/1597206/ns/net: Permission denied
+PING 10.20.20.10 (10.20.20.10): 56 data bytes
+64 bytes from 10.20.20.10: seq=0 ttl=60 time=6.709 ms
+64 bytes from 10.20.20.10: seq=1 ttl=60 time=5.417 ms
+64 bytes from 10.20.20.10: seq=2 ttl=60 time=4.757 ms
+
+--- 10.20.20.10 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 4.757/5.627/6.709 ms
+--- icmp en la LAN ---
+--- icmp en inet eth1 (debe estar vacio o sin esos ping) ---
+DESPUES_MPLS 1 60
+
+=== HTTP otra vez para ver que el contador NAT si sube ===
+ANTES_HTTP packets 1 bytes 60
+origen=203.0.113.1 destino=203.0.113.10
+DESPUES_HTTP packets 2 bytes 120
+
+=== aislamiento: pc-a no llega al inet de B ===
+wget: download timed out
+PC_A_NO_LLEGA_INET_B
+=== NAT B ===
+nsenter: cannot open /proc/1597206/ns/net: Permission denied
+nsenter: cannot open /proc/1597418/ns/net: Permission denied
+origen=198.51.100.1 destino=198.51.100.10
+--- LAN B ---
+--- inet eth2 ---
+NAT_B packets 1 bytes 60 out ether4 src 10.10.10.0/24
+=== inet forwarding ===
+0
+FIN_CONECTIVIDAD

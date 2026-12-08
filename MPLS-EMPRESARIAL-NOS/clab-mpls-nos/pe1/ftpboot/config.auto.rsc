@@ -28,3 +28,14 @@
 /routing bgp connection add name=vpn-pe2 instance=base remote.address=10.255.255.3 remote.as=65000 local.address=10.255.255.1 local.role=ibgp afi=vpnv4 multihop=yes nexthop-choice=force-self
 /routing bgp connection add name=ce1 instance=base remote.address=192.168.1.1 remote.as=65101 local.address=192.168.1.0 local.role=ebgp vrf=CUST routing-table=CUST afi=ip input.filter=cust-in output.filter-chain=cust-out output.redistribute=bgp,bgp-mpls-vpn,connected,static
 /routing bgp connection add name=ce-b1 instance=base remote.address=192.168.11.1 remote.as=65201 local.address=192.168.11.0 local.role=ebgp vrf=CUST_B routing-table=CUST_B afi=ip input.filter=custb-in output.filter-chain=custb-out output.redistribute=bgp,bgp-mpls-vpn,connected,static
+
+# SNMPv2c de solo lectura para el laboratorio.
+# SNMPv3 con authPriv es la opción de producción: autenticación y cifrado
+# por usuario, sin comunidad en claro. Este laboratorio no lo configura.
+# RouterOS 7.24.5 no lista snmp en /ip service. El agente queda en la VRF
+# mgmt, la comunidad solo acepta 172.20.22.0/24 y no tiene escritura.
+# La regla de input cierra el UDP 161 que pudiera llegar por otra VRF.
+/snmp set enabled=yes vrf=mgmt
+/snmp community add name=mpls-ro addresses=172.20.22.0/24 security=none read-access=yes write-access=no
+/snmp community disable [find where name=public]
+/ip firewall filter add chain=input action=drop protocol=udp dst-port=161 src-address=!172.20.22.0/24 comment=snmp-solo-gestion

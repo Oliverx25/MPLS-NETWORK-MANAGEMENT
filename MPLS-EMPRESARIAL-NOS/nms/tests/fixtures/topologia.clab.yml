@@ -1,0 +1,79 @@
+# Fixture estable de 12 nodos más inet. No es el YAML vivo del laboratorio.
+name: mpls-nos
+
+mgmt:
+  network: mpls-nos-mgmt
+  ipv4-subnet: 172.20.22.0/24
+
+topology:
+  kinds:
+    mikrotik_chr:
+      image: mikrotik/chr:7.24.5
+
+  nodes:
+    pe1:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.11
+    p:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.12
+    pe2:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.13
+    p2:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.14
+    ce1:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.21
+    ce2:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.22
+    ce-b1:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.23
+    ce-b2:
+      kind: mikrotik_chr
+      mgmt-ipv4: 172.20.22.24
+    pc-a:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.22.31
+      binds: &apps
+        - ../MPLS-EMPRESARIAL/apps/pedidos:/opt/pedidos:ro
+    srv-a:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.22.33
+      binds: *apps
+    pc-b:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.22.32
+      binds: *apps
+    srv-b:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.22.34
+      binds: *apps
+    inet:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.22.40
+
+  links:
+    - endpoints: ["pc-a:eth1", "ce1:ether3"]
+    - endpoints: ["ce1:ether2", "pe1:ether2"]
+    - endpoints: ["pe1:ether3", "p:ether2"]
+    - endpoints: ["pe1:ether4", "p2:ether4"]
+    - endpoints: ["p:ether4", "p2:ether2"]
+    - endpoints: ["p:ether3", "pe2:ether2"]
+    - endpoints: ["p2:ether3", "pe2:ether4"]
+    - endpoints: ["pe2:ether3", "ce2:ether2"]
+    - endpoints: ["ce2:ether3", "srv-a:eth1"]
+    - endpoints: ["pc-b:eth1", "ce-b1:ether3"]
+    - endpoints: ["ce-b1:ether2", "pe1:ether5"]
+    - endpoints: ["pe2:ether5", "ce-b2:ether2"]
+    - endpoints: ["ce-b2:ether3", "srv-b:eth1"]
+    - endpoints: ["ce1:ether4", "inet:eth1"]
+    - endpoints: ["ce-b1:ether4", "inet:eth2"]

@@ -73,9 +73,9 @@ topology:
       cmd: /usr/local/bin/arranque.sh
       labels:
         topoViewer-role: client
-      binds: &apps
-        - ../MPLS-EMPRESARIAL/apps/pedidos:/opt/pedidos:ro
-        - ../MPLS-EMPRESARIAL/scripts/arranque.sh:/usr/local/bin/arranque.sh:ro
+      binds: &clientes
+        - apps/pedidos:/opt/pedidos:ro
+        - scripts/arranque-cliente.sh:/usr/local/bin/arranque.sh:ro
     srv-a:
       kind: linux
       image: python:3.12-alpine
@@ -86,7 +86,7 @@ topology:
         EMPRESA: A
       labels:
         topoViewer-role: server
-      binds: *apps
+      binds: *clientes
     pc-b:
       kind: linux
       image: python:3.12-alpine
@@ -95,7 +95,7 @@ topology:
       cmd: /usr/local/bin/arranque.sh
       labels:
         topoViewer-role: client
-      binds: *apps
+      binds: *clientes
     srv-b:
       kind: linux
       image: python:3.12-alpine
@@ -106,10 +106,29 @@ topology:
         EMPRESA: B
       labels:
         topoViewer-role: server
-      binds: *apps
+      binds: *clientes
+    inet:
+      kind: linux
+      image: python:3.12-alpine
+      mgmt-ipv4: 172.20.22.40
+      entrypoint: /bin/sh
+      cmd: /usr/local/bin/arranque-inet.sh
+      labels:
+        topoViewer-role: inet
+      binds:
+        - scripts/arranque-inet.sh:/usr/local/bin/arranque-inet.sh:ro
+        - scripts/servidor-inet.py:/opt/inet/servidor.py:ro
 
   links:
-    - endpoints: ["pc-a:eth1", "ce1:ether3"]
+    # MAC solo en el cliente. Containerlab 0.83 la aplica con type:veth
+    # y el extremo en forma de objeto; la lista de cadenas no acepta mac.
+    - type: veth
+      endpoints:
+        - node: pc-a
+          interface: eth1
+          mac: "02:10:10:00:00:0a"
+        - node: ce1
+          interface: ether3
       mtu: 1600
     - endpoints: ["ce1:ether2", "pe1:ether2"]
       mtu: 1600
@@ -125,13 +144,35 @@ topology:
       mtu: 1600
     - endpoints: ["pe2:ether3", "ce2:ether2"]
       mtu: 1600
-    - endpoints: ["ce2:ether3", "srv-a:eth1"]
+    - type: veth
+      endpoints:
+        - node: ce2
+          interface: ether3
+        - node: srv-a
+          interface: eth1
+          mac: "02:20:20:00:00:0a"
       mtu: 1600
-    - endpoints: ["pc-b:eth1", "ce-b1:ether3"]
+    - type: veth
+      endpoints:
+        - node: pc-b
+          interface: eth1
+          mac: "02:10:10:00:00:0b"
+        - node: ce-b1
+          interface: ether3
       mtu: 1600
     - endpoints: ["ce-b1:ether2", "pe1:ether5"]
       mtu: 1600
     - endpoints: ["pe2:ether5", "ce-b2:ether2"]
       mtu: 1600
-    - endpoints: ["ce-b2:ether3", "srv-b:eth1"]
+    - type: veth
+      endpoints:
+        - node: ce-b2
+          interface: ether3
+        - node: srv-b
+          interface: eth1
+          mac: "02:20:20:00:00:0b"
       mtu: 1600
+    - endpoints: ["ce1:ether4", "inet:eth1"]
+      mtu: 1500
+    - endpoints: ["ce-b1:ether4", "inet:eth2"]
+      mtu: 1500

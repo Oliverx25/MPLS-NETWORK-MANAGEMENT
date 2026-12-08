@@ -1,0 +1,45 @@
+# El servicio se une a la red de gestión del laboratorio. No monta docker.sock.
+# Las variables de .env son opcionales; las de environment fijan rutas del contenedor
+# y pisan un NMS_TOPOLOGIA relativo pensado para correr en el host.
+
+name: mpls-nos-nms
+
+services:
+  nms:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mpls-nos-nms:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8050:8050"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NMS_HOST: 0.0.0.0
+      NMS_PUERTO: "8050"
+      NMS_TOPOLOGIA: /topologia/mpls-nos.clab.yml
+      NMS_ANOTACIONES: /topologia/mpls-nos.clab.yml.annotations.json
+      NMS_SQLITE: /opt/nms/datos/nms.sqlite
+    volumes:
+      - ../mpls-nos.clab.yml:/topologia/mpls-nos.clab.yml:ro
+      - ../mpls-nos.clab.yml.annotations.json:/topologia/mpls-nos.clab.yml.annotations.json:ro
+      - ./datos:/opt/nms/datos
+    networks:
+      - gestion
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8050/", timeout=3)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+networks:
+  gestion:
+    external: true
+    name: mpls-nos-mgmt

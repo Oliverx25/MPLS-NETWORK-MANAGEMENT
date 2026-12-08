@@ -6,10 +6,9 @@
       "prefix": "clab",
       "mgmt": {
         "network": "mpls-nos-mgmt",
-        "bridge": "br-ce95b6716fe9",
+        "bridge": "br-229144133dd4",
         "ipv4-subnet": "172.20.22.0/24",
         "ipv4-gw": "172.20.22.1",
-        "ipv6-gw": "fe80::90f9:14ff:fe5c:2f76",
         "external-access": true,
         "ipam": {
           "provider": "containerlab"
@@ -25,7 +24,7 @@
       "longname": "clab-mpls-nos-ce-b1",
       "fqdn": "ce-b1.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b1",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b1",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -36,15 +35,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b1",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b1",
         "clab-node-longname": "clab-mpls-nos-ce-b1",
         "clab-node-name": "ce-b1",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "rgw"
       },
@@ -57,7 +56,7 @@
       "longname": "clab-mpls-nos-ce-b2",
       "fqdn": "ce-b2.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b2",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b2",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -68,15 +67,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b2",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce-b2",
         "clab-node-longname": "clab-mpls-nos-ce-b2",
         "clab-node-name": "ce-b2",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "rgw"
       },
@@ -89,7 +88,7 @@
       "longname": "clab-mpls-nos-ce1",
       "fqdn": "ce1.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce1",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce1",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -100,15 +99,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce1",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce1",
         "clab-node-longname": "clab-mpls-nos-ce1",
         "clab-node-name": "ce1",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "rgw"
       },
@@ -121,7 +120,7 @@
       "longname": "clab-mpls-nos-ce2",
       "fqdn": "ce2.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce2",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce2",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -132,28 +131,60 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce2",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/ce2",
         "clab-node-longname": "clab-mpls-nos-ce2",
         "clab-node-name": "ce2",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "rgw"
       },
       "port-bindings": [
       ]
     },
-    "p": {
+    "inet": {
       "index": "4",
+      "shortname": "inet",
+      "longname": "clab-mpls-nos-inet",
+      "fqdn": "inet.mpls-nos.io",
+      "group": "",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/inet",
+      "kind": "linux",
+      "image": "python:3.12-alpine",
+      "mgmt-net": "mpls-nos-mgmt",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.22.40",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-229144133dd4",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/inet",
+        "clab-node-longname": "clab-mpls-nos-inet",
+        "clab-node-name": "inet",
+        "clab-node-type": "",
+        "clab-owner": "oliverx25",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "containerlab": "mpls-nos",
+        "topoViewer-role": "inet"
+      },
+      "port-bindings": [
+      ]
+    },
+    "p": {
+      "index": "5",
       "shortname": "p",
       "longname": "clab-mpls-nos-p",
       "fqdn": "p.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -164,15 +195,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p",
         "clab-node-longname": "clab-mpls-nos-p",
         "clab-node-name": "p",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "dcgw"
       },
@@ -180,12 +211,12 @@
       ]
     },
     "p2": {
-      "index": "5",
+      "index": "6",
       "shortname": "p2",
       "longname": "clab-mpls-nos-p2",
       "fqdn": "p2.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p2",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p2",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -196,15 +227,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p2",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/p2",
         "clab-node-longname": "clab-mpls-nos-p2",
         "clab-node-name": "p2",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "dcgw"
       },
@@ -212,12 +243,12 @@
       ]
     },
     "pc-a": {
-      "index": "6",
+      "index": "7",
       "shortname": "pc-a",
       "longname": "clab-mpls-nos-pc-a",
       "fqdn": "pc-a.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-a",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-a",
       "kind": "linux",
       "image": "python:3.12-alpine",
       "mgmt-net": "mpls-nos-mgmt",
@@ -228,15 +259,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "linux",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-a",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-a",
         "clab-node-longname": "clab-mpls-nos-pc-a",
         "clab-node-name": "pc-a",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "client"
       },
@@ -244,12 +275,12 @@
       ]
     },
     "pc-b": {
-      "index": "7",
+      "index": "8",
       "shortname": "pc-b",
       "longname": "clab-mpls-nos-pc-b",
       "fqdn": "pc-b.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-b",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-b",
       "kind": "linux",
       "image": "python:3.12-alpine",
       "mgmt-net": "mpls-nos-mgmt",
@@ -260,15 +291,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "linux",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-b",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pc-b",
         "clab-node-longname": "clab-mpls-nos-pc-b",
         "clab-node-name": "pc-b",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "client"
       },
@@ -276,12 +307,12 @@
       ]
     },
     "pe1": {
-      "index": "8",
+      "index": "9",
       "shortname": "pe1",
       "longname": "clab-mpls-nos-pe1",
       "fqdn": "pe1.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe1",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe1",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -292,15 +323,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe1",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe1",
         "clab-node-longname": "clab-mpls-nos-pe1",
         "clab-node-name": "pe1",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "pe"
       },
@@ -308,12 +339,12 @@
       ]
     },
     "pe2": {
-      "index": "9",
+      "index": "10",
       "shortname": "pe2",
       "longname": "clab-mpls-nos-pe2",
       "fqdn": "pe2.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe2",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe2",
       "kind": "mikrotik_chr",
       "image": "mikrotik/chr:7.24.5",
       "mgmt-net": "mpls-nos-mgmt",
@@ -324,15 +355,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "mikrotik_chr",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe2",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/pe2",
         "clab-node-longname": "clab-mpls-nos-pe2",
         "clab-node-name": "pe2",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "pe"
       },
@@ -340,12 +371,12 @@
       ]
     },
     "srv-a": {
-      "index": "10",
+      "index": "11",
       "shortname": "srv-a",
       "longname": "clab-mpls-nos-srv-a",
       "fqdn": "srv-a.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-a",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-a",
       "kind": "linux",
       "image": "python:3.12-alpine",
       "mgmt-net": "mpls-nos-mgmt",
@@ -356,15 +387,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "linux",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-a",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-a",
         "clab-node-longname": "clab-mpls-nos-srv-a",
         "clab-node-name": "srv-a",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "server"
       },
@@ -372,12 +403,12 @@
       ]
     },
     "srv-b": {
-      "index": "11",
+      "index": "12",
       "shortname": "srv-b",
       "longname": "clab-mpls-nos-srv-b",
       "fqdn": "srv-b.mpls-nos.io",
       "group": "",
-      "labdir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-b",
+      "labdir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-b",
       "kind": "linux",
       "image": "python:3.12-alpine",
       "mgmt-net": "mpls-nos-mgmt",
@@ -388,15 +419,15 @@
       "mgmt-ipv6-prefix-length": 0,
       "mac-address": "",
       "labels": {
-        "clab-mgmt-net-bridge": "br-ce95b6716fe9",
+        "clab-mgmt-net-bridge": "br-229144133dd4",
         "clab-node-group": "",
         "clab-node-kind": "linux",
-        "clab-node-lab-dir": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-b",
+        "clab-node-lab-dir": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/clab-mpls-nos/srv-b",
         "clab-node-longname": "clab-mpls-nos-srv-b",
         "clab-node-name": "srv-b",
         "clab-node-type": "",
         "clab-owner": "oliverx25",
-        "clab-topo-file": "/home/oliverx25/L3VPN-over-MPLS/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
+        "clab-topo-file": "/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS/mpls-nos.clab.yml",
         "containerlab": "mpls-nos",
         "topoViewer-role": "server"
       },
@@ -410,13 +441,13 @@
         "a": {
           "node": "pc-a",
           "interface": "eth1",
-          "mac": "aa:c1:ab:ac:a5:d0",
+          "mac": "02:10:10:00:00:0a",
           "peer": "z"
         },
         "z": {
           "node": "ce1",
           "interface": "eth2",
-          "mac": "aa:c1:ab:06:1e:9d",
+          "mac": "aa:c1:ab:1b:a8:37",
           "peer": "a"
         }
       }
@@ -426,29 +457,13 @@
         "a": {
           "node": "ce1",
           "interface": "eth1",
-          "mac": "aa:c1:ab:61:6c:00",
+          "mac": "aa:c1:ab:d7:23:b3",
           "peer": "z"
         },
         "z": {
           "node": "pe1",
           "interface": "eth1",
-          "mac": "aa:c1:ab:4b:11:9c",
-          "peer": "a"
-        }
-      }
-    },
-    {
-      "endpoints": {
-        "a": {
-          "node": "pe1",
-          "interface": "eth2",
-          "mac": "aa:c1:ab:ed:4f:f4",
-          "peer": "z"
-        },
-        "z": {
-          "node": "p",
-          "interface": "eth1",
-          "mac": "aa:c1:ab:bf:a2:70",
+          "mac": "aa:c1:ab:2a:ad:2d",
           "peer": "a"
         }
       }
@@ -457,14 +472,30 @@
       "endpoints": {
         "a": {
           "node": "pe1",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:36:15:ca",
+          "peer": "z"
+        },
+        "z": {
+          "node": "p",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:38:35:1c",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "pe1",
           "interface": "eth3",
-          "mac": "aa:c1:ab:63:51:aa",
+          "mac": "aa:c1:ab:6f:b4:2c",
           "peer": "z"
         },
         "z": {
           "node": "p2",
           "interface": "eth3",
-          "mac": "aa:c1:ab:22:c6:cd",
+          "mac": "aa:c1:ab:01:a3:fe",
           "peer": "a"
         }
       }
@@ -474,13 +505,13 @@
         "a": {
           "node": "p",
           "interface": "eth3",
-          "mac": "aa:c1:ab:ac:a7:72",
+          "mac": "aa:c1:ab:a0:dc:28",
           "peer": "z"
         },
         "z": {
           "node": "p2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:a4:1a:77",
+          "mac": "aa:c1:ab:7a:ef:ea",
           "peer": "a"
         }
       }
@@ -490,13 +521,13 @@
         "a": {
           "node": "p",
           "interface": "eth2",
-          "mac": "aa:c1:ab:47:83:71",
+          "mac": "aa:c1:ab:17:81:07",
           "peer": "z"
         },
         "z": {
           "node": "pe2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:73:27:0f",
+          "mac": "aa:c1:ab:73:78:06",
           "peer": "a"
         }
       }
@@ -506,13 +537,13 @@
         "a": {
           "node": "p2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:7d:96:13",
+          "mac": "aa:c1:ab:45:1b:bc",
           "peer": "z"
         },
         "z": {
           "node": "pe2",
           "interface": "eth3",
-          "mac": "aa:c1:ab:83:b6:f5",
+          "mac": "aa:c1:ab:45:56:a0",
           "peer": "a"
         }
       }
@@ -522,13 +553,13 @@
         "a": {
           "node": "pe2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:bb:95:04",
+          "mac": "aa:c1:ab:01:aa:47",
           "peer": "z"
         },
         "z": {
           "node": "ce2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:a1:db:d4",
+          "mac": "aa:c1:ab:aa:c6:41",
           "peer": "a"
         }
       }
@@ -538,13 +569,13 @@
         "a": {
           "node": "ce2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:bd:45:0c",
+          "mac": "aa:c1:ab:eb:e6:f4",
           "peer": "z"
         },
         "z": {
           "node": "srv-a",
           "interface": "eth1",
-          "mac": "aa:c1:ab:e5:74:a3",
+          "mac": "02:20:20:00:00:0a",
           "peer": "a"
         }
       }
@@ -554,13 +585,13 @@
         "a": {
           "node": "pc-b",
           "interface": "eth1",
-          "mac": "aa:c1:ab:ce:74:0c",
+          "mac": "02:10:10:00:00:0b",
           "peer": "z"
         },
         "z": {
           "node": "ce-b1",
           "interface": "eth2",
-          "mac": "aa:c1:ab:61:9d:cb",
+          "mac": "aa:c1:ab:f1:f0:72",
           "peer": "a"
         }
       }
@@ -570,13 +601,13 @@
         "a": {
           "node": "ce-b1",
           "interface": "eth1",
-          "mac": "aa:c1:ab:40:45:c3",
+          "mac": "aa:c1:ab:2d:09:e4",
           "peer": "z"
         },
         "z": {
           "node": "pe1",
           "interface": "eth4",
-          "mac": "aa:c1:ab:96:2c:c0",
+          "mac": "aa:c1:ab:64:17:91",
           "peer": "a"
         }
       }
@@ -586,13 +617,13 @@
         "a": {
           "node": "pe2",
           "interface": "eth4",
-          "mac": "aa:c1:ab:24:3a:a9",
+          "mac": "aa:c1:ab:96:81:54",
           "peer": "z"
         },
         "z": {
           "node": "ce-b2",
           "interface": "eth1",
-          "mac": "aa:c1:ab:20:57:a0",
+          "mac": "aa:c1:ab:9d:3e:8e",
           "peer": "a"
         }
       }
@@ -602,13 +633,45 @@
         "a": {
           "node": "ce-b2",
           "interface": "eth2",
-          "mac": "aa:c1:ab:36:b9:8f",
+          "mac": "aa:c1:ab:21:69:d2",
           "peer": "z"
         },
         "z": {
           "node": "srv-b",
           "interface": "eth1",
-          "mac": "aa:c1:ab:5d:c8:74",
+          "mac": "02:20:20:00:00:0b",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "ce1",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:cf:56:dc",
+          "peer": "z"
+        },
+        "z": {
+          "node": "inet",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:fd:6b:5d",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "ce-b1",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:65:d4:ca",
+          "peer": "z"
+        },
+        "z": {
+          "node": "inet",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:09:44:04",
           "peer": "a"
         }
       }

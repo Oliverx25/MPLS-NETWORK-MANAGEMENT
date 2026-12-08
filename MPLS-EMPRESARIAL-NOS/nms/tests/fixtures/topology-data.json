@@ -1,0 +1,14 @@
+{
+  "nodes": {
+    "pe1": {"kind": "mikrotik_chr", "mgmt-ipv4-address": "172.20.22.11"},
+    "pc-a": {"kind": "linux"}
+  },
+  "links": [
+    {
+      "endpoints": {
+        "a": {"node": "fantasma", "interface": "eth9"},
+        "z": {"node": "pe1", "interface": "eth9"}
+      }
+    }
+  ]
+}

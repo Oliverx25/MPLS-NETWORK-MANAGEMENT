@@ -517,6 +517,15 @@
       "icon": "server",
       "iconColor": "#FFB020",
       "groupId": "grp-b-dc"
+    },
+    {
+      "id": "inet",
+      "position": {
+        "x": 80,
+        "y": 324
+      },
+      "icon": "server",
+      "iconColor": "#8b97a8"
     }
   ],
   "edgeAnnotations": [],

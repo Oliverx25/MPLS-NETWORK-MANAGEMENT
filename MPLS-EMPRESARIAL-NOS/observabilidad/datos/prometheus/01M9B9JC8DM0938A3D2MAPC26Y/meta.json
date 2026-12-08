@@ -1,0 +1,17 @@
+{
+	"ulid": "01M9B9JC8DM0938A3D2MAPC26Y",
+	"minTime": 1796738409864,
+	"maxTime": 1796745600000,
+	"stats": {
+		"numSamples": 100800,
+		"numSeries": 210,
+		"numChunks": 841
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M9B9JC8DM0938A3D2MAPC26Y"
+		]
+	},
+	"version": 1
+}

@@ -7,6 +7,8 @@ all:
   children:
     linux:
       hosts:
+        clab-mpls-nos-inet:
+          ansible_host: 172.20.22.40
         clab-mpls-nos-pc-a:
           ansible_host: 172.20.22.31
         clab-mpls-nos-pc-b:

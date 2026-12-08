@@ -1,0 +1,18 @@
+{
+  "groupStyleAnnotations": [
+    {
+      "id": "grp-a-suc",
+      "name": "Empresa A · sucursal",
+      "position": {"x": 8, "y": 24},
+      "width": 400,
+      "height": 200,
+      "borderColor": "#1b8a5a",
+      "labelColor": "#7dceaa"
+    }
+  ],
+  "nodeAnnotations": [
+    {"id": "pe1", "position": {"x": 480, "y": 310}},
+    {"id": "pc-a", "position": {"x": 36, "y": 88}, "groupId": "grp-a-suc"},
+    {"id": "ce1", "position": {"x": 236, "y": 88}, "groupId": "grp-a-suc"}
+  ]
+}

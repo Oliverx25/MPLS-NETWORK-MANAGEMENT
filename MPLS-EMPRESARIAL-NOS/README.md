@@ -7,7 +7,11 @@ Este laboratorio no sustituye al de FRR. Aquel se llama `mpls-empresa`, usa la g
 | Documento | Para qué abrirlo |
 | --- | --- |
 | [GUIA_EJECUCION_Y_PRUEBAS.md](GUIA_EJECUCION_Y_PRUEBAS.md) | Despliegue, terminales, cada caso de prueba y el filtro de Wireshark |
+| [docs/GUIA_EJECUCION_Y_PRUEBAS.md](docs/GUIA_EJECUCION_Y_PRUEBAS.md) | Cómo repetir lo ejecutado de SNMP, DHCP, NAT y el NMS, con enlaces a la guía de la raíz |
 | [GLOSARIO_Y_EXPLICACION.md](GLOSARIO_Y_EXPLICACION.md) | Fundamentos, bytes de la trama, recorrido de un pedido, siglas y lectura de cada archivo |
+| [docs/GLOSARIO.md](docs/GLOSARIO.md) | Siglas de este cierre, incluido SNMP, DHCP, NAT, Twilio y NMS |
+| [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md) | Cómo abrir el NMS y leer el mapa, los incidentes y Grafana |
+| [docs/MANUAL_TECNICO.md](docs/MANUAL_TECNICO.md) | Sondeo, estados, SQLite, compose y scripts |
 | [observabilidad/README.md](observabilidad/README.md) | De dónde sale cada cifra del tablero y cómo se regenera |
 | [GUIA_NOS.md](GUIA_NOS.md) | Licencia gratuita, TCG, diferencias de métrica con FRR y la captura medida el 2026-12-03 |
 
@@ -107,3 +111,59 @@ Para apagar, sin tocar el laboratorio FRR:
 docker compose -f observabilidad/compose.yml down
 containerlab destroy -t mpls-nos.clab.yml --cleanup
 ```
+
+Ese par de comandos no baja el NMS. El apagado completo de este laboratorio, sin `prune` y sin tocar `clab-mpls-empresa-*`, es `scripts/destruir-mpls-nos.sh`.
+
+## NMS, DHCP y NAT
+
+Sobre la misma VPN hay un sistema de gestión (NMS) en Python, DHCP en los cuatro CE y NAT de sucursal hacia un nodo `inet`. El laboratorio FRR no entra en esas pruebas.
+
+El NMS sondea por SNMP los ocho CHR. La comunidad es `mpls-ro`, de solo lectura, y solo acepta origen `172.20.22.0/24`. La interfaz Dash escucha en `127.0.0.1:8050`. El contenedor se une a la red externa `mpls-nos-mgmt` y no monta el socket de Docker. Grafana sigue en `127.0.0.1:3001`.
+
+Los clientes reciben por DHCP la misma dirección que antes era estática, por reserva de MAC. La ruta por defecto del contenedor sigue en `eth0` hacia `172.20.22.1`. `ce1` traduce hacia `203.0.113.0/24` y `ce-b1` hacia `198.51.100.0/24`, solo si el tráfico sale por `ether4`. Ese prefijo no entra en la VPN. `inet` no reenvía entre sus dos interfaces.
+
+### Desplegar
+
+Desde este árbol, si el laboratorio vivo pertenece a otro `mpls-nos.clab.yml`, primero `scripts/destruir-mpls-nos.sh`. Si ya está sano y desplegado desde este archivo, no hace falta volver a crear los CHR: basta con arrancar el NMS.
+
+```bash
+cd /home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS
+bash scripts/verificar-prerrequisitos.sh
+bash scripts/desplegar-mpls-nos.sh
+```
+
+`desplegar-mpls-nos.sh` hace `containerlab deploy`, espera `RouterOS ready` en los ocho CHR, levanta `observabilidad/compose.yml` y después `docker compose -f nms/compose.yml up -d --build`. El 2026-12-07, con los CHR ya sanos, solo se ejecutó el compose del NMS. No se redesplegó el laboratorio.
+
+### Abrir el NMS por el reenvío SSH de Cursor
+
+El proceso publica `127.0.0.1:8050` en la máquina donde corre Docker. Un navegador en esa misma máquina abre <http://127.0.0.1:8050>.
+
+Si Cursor está conectado por SSH a esa máquina, el puerto hay que traerlo al equipo local:
+
+1. En el panel de puertos de Cursor, reenviar `8050` (el destino remoto es `127.0.0.1:8050`).
+2. O, desde una terminal local: `ssh -L 8050:127.0.0.1:8050 usuario@servidor`.
+3. Abrir <http://127.0.0.1:8050> en el navegador local.
+
+Grafana, del mismo modo, es <http://127.0.0.1:3001>. El enlace «Grafana» de la barra del NMS apunta ahí. El mapa de Grafana de esta corrida no incluye `inet`: no se regeneró la topología del tablero. El health de Grafana sí respondió.
+
+### WhatsApp
+
+El aviso sale por Twilio y está separado del registro del incidente. Sin las cuatro variables `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` y `TWILIO_WHATSAPP_TO`, o con `WHATSAPP_ENABLED` distinto de `true`, el proceso queda en modo prueba y no declara el mensaje entregado. En la prueba del 2026-12-07 no había credenciales y no se envió WhatsApp. Los seis pasos para hacerlo, cuando existan, están en [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md).
+
+### Pruebas, problemas y limitaciones
+
+| Tema | Dónde está lo medido |
+| --- | --- |
+| Línea base MPLS anterior al cambio | [docs/AUDITORIA_INICIAL.md](docs/AUDITORIA_INICIAL.md) |
+| SNMP, DHCP, NAT y el redespliegue | [docs/PRUEBAS_INFRA.md](docs/PRUEBAS_INFRA.md) |
+| NMS contra el laboratorio vivo | [docs/PRUEBAS_NMS.md](docs/PRUEBAS_NMS.md) |
+| Matriz y lo que sigue pendiente | [docs/MATRIZ_PRUEBAS.md](docs/MATRIZ_PRUEBAS.md) |
+
+Problemas encontrados y cómo quedaron:
+
+- `sudo apt-get install snmp` pide contraseña. `snmpget` y `snmpwalk` corrieron en un contenedor efímero Net-SNMP 5.9.5.2 con `--network host`, ya borrado. El agente sigue siendo el de RouterOS.
+- El primer arranque del NMS falló: el YAML real declara algunos extremos como mapa (`node` / `interface`) para fijar la MAC, y el inventario solo partía la cadena `nodo:interfaz`. Se aceptan las dos formas. Tras reconstruir la imagen, la interfaz respondió.
+- La ventana corta de `scripts/simular-falla-pe1-ether3.sh` no daba para las tres muestras del incidente. `ESPERA_CAIDA` alarga esa espera. El valor por defecto sigue en 0. El `trap` restaura `ether3` aunque el script falle.
+- No hay `pandoc` ni `weasyprint` en el anfitrión. El reporte queda en Markdown, sin PDF.
+
+Limitaciones que se mantienen: no hay SNMPv3, traps ni SNMP SET. La renovación DHCP capturada es la de `SIGUSR1`, no el T1 espontáneo de 300 s. El paquete `snmp` del anfitrión no está instalado. El mapa de Grafana no dibuja `inet`. WhatsApp real no se envió.

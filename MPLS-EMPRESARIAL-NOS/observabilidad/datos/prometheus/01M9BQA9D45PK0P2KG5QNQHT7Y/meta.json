@@ -1,7 +1,7 @@
 {
-	"ulid": "01M9B2Q3N5D09MF5AQ8P6NNQ1B",
-	"minTime": 1796731209864,
-	"maxTime": 1796738400000,
+	"ulid": "01M9BQA9D45PK0P2KG5QNQHT7Y",
+	"minTime": 1796752809864,
+	"maxTime": 1796760000000,
 	"stats": {
 		"numSamples": 100800,
 		"numSeries": 210,
@@ -10,7 +10,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01M9B2Q3N5D09MF5AQ8P6NNQ1B"
+			"01M9BQA9D45PK0P2KG5QNQHT7Y"
 		]
 	},
 	"version": 1

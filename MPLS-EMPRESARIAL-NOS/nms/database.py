@@ -1,4 +1,12 @@
-"""SQLite de incidentes. El registro no depende de que el aviso salga."""
+"""SQLite de incidentes.
+
+La abre el gestor de incidentes. Guarda inicio, recuperación, duración y
+el resultado del aviso. Si el proveedor no contesta, la fila del incidente
+sigue aquí: el registro no espera a que el mensaje salga. El campo sid
+guarda el identificador devuelto (el wamid, si Meta aceptó la solicitud).
+Un HTTP 200 de Meta no marca entregado: solo indica que la solicitud
+fue aceptada.
+"""
 
 from __future__ import annotations
 

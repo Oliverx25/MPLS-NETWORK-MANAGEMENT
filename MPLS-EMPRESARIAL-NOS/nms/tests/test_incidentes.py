@@ -44,8 +44,8 @@ def test_linea_base_no_alerta_al_arrancar_y_si_tras_la_ventana(tmp_path):
     gestor.procesar(nodos, enlaces)
     assert base.contar_abiertos() == 1
     assert len(aviso.textos) == 1
-    assert "INCIDENTE" in aviso.textos[0]
-    assert "Detección: SNMP" in aviso.textos[0]
+    assert "FALLA CRÍTICA" in aviso.textos[0]
+    assert "*Detección:* SNMP" in aviso.textos[0]
 
 
 def test_un_incidente_por_enlace_aunque_los_dos_extremos_caigan(tmp_path):
@@ -80,18 +80,21 @@ def test_recuperacion_avisa_una_vez_y_guarda_duracion(tmp_path):
     assert historial[0]["duracion_segundos"] is not None
     assert historial[0]["duracion_segundos"] >= 0
     assert len(aviso.textos) == 2
-    assert "RECUPERACIÓN" in aviso.textos[1]
+    assert "SERVICIO RECUPERADO" in aviso.textos[1]
+    assert "Volvió el enlace que estaba caído." in aviso.textos[1]
     assert "Duración:" in aviso.textos[1]
 
 
 def test_admin_down_de_un_puerto_de_enlace(tmp_path):
-    gestor, _aviso, base = _gestor(tmp_path, umbral=1)
+    gestor, aviso, base = _gestor(tmp_path, umbral=1)
     inventario, muestras, enlaces = _ciclo_nucleo(2, 1, admin_pe=2)
     assert enlaces[0].estado == "ADMIN_DOWN"
     gestor.procesar(nodos_desde_muestras(inventario, muestras), enlaces)
     fila = base.abiertos()[0]
     assert fila["tipo"] == "admin_down"
     assert fila["severidad"] == "advertencia"
+    assert "ADVERTENCIA" in aviso.textos[0]
+    assert "FALLA CRÍTICA" not in aviso.textos[0]
 
 
 def test_gestion_no_abre_incidente(tmp_path):
@@ -126,10 +129,12 @@ def test_inalcanzable_abre_incidente_de_dispositivo_y_no_tumba_enlaces(tmp_path)
         assert all(enlace.estado != "DOWN" for enlace in foto.enlaces.values())
         assert all(not muestra.interfaces for muestra in foto.nodos.values())
         abiertos = base.abiertos()
-        assert len(abiertos) == 8
-        assert {fila["tipo"] for fila in abiertos} == {"dispositivo"}
+        assert len(abiertos) == 10
+        assert sum(1 for fila in abiertos if fila["tipo"] == "dispositivo") == 8
+        assert sum(1 for fila in abiertos if fila["tipo"] == "servicio") == 2
         assert all(fila["notificacion_deteccion"] == "modo_prueba" for fila in abiertos)
-        assert len(aviso.textos) == 8
+        assert len(aviso.textos) == 10
+        assert all("CORTE DE COMUNICACIÓN" in texto for texto in aviso.textos)
     finally:
         sondeador.detener()
 
@@ -224,13 +229,13 @@ def test_telegram_urllib_guarda_message_id_y_el_error_http_no_borra_el_incidente
         assert fila["notificacion_deteccion"] == "entregado"
         assert fila["entregado_deteccion"] == 1
         assert fila["sid_deteccion"] == "91"
-        assert "Identificador:" in textos[0]
+        assert "*Incidente:*" in textos[0]
         assert "Dispositivo:" in textos[0]
         assert "Interfaz:" in textos[0]
         assert "Enlace:" in textos[0]
         assert "Estado:" in textos[0]
-        assert "Detección: SNMP" in textos[0]
-        assert "Hora:" in textos[0]
+        assert "*Detección:* SNMP" in textos[0]
+        assert "*Fecha:*" in textos[0]
 
         modo["valor"] = "falso"
         rechazado = notificador.enviar("alerta")
@@ -259,10 +264,7 @@ def test_telegram_urllib_guarda_message_id_y_el_error_http_no_borra_el_incidente
 
 
 def test_meta_guarda_el_id_y_el_error_400_no_marca_entregado(tmp_path, monkeypatch, caplog):
-    import io
     import json
-    import urllib.error
-    from email.message import Message
 
     token = "token-meta-super-secreto"
     phone_id = "109988776655"
@@ -270,42 +272,26 @@ def test_meta_guarda_el_id_y_el_error_400_no_marca_entregado(tmp_path, monkeypat
     modo = {"valor": "exito"}
     llamadas = []
 
-    class Respuesta:
-        def __init__(self, cuerpo: dict):
-            self.status = 200
-            self._cuerpo = json.dumps(cuerpo).encode()
-
-        def read(self):
-            return self._cuerpo
-
-        def getcode(self):
-            return 200
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-    def urlopen(peticion, timeout=None):
-        llamadas.append(peticion)
-        assert timeout == 10
-        assert peticion.get_method() == "POST"
-        assert peticion.full_url == f"https://graph.facebook.com/v21.0/{phone_id}/messages"
-        assert "?" not in peticion.full_url
-        assert peticion.get_header("Authorization") == f"Bearer {token}"
-        assert peticion.get_header("Content-type") == "application/json"
-        cuerpo = json.loads(peticion.data.decode())
+    def intercambiar(host, ruta, carga, encabezados, timeout_conexion, timeout_lectura):
+        llamadas.append(ruta)
+        assert host == "graph.facebook.com"
+        assert ruta == f"/v21.0/{phone_id}/messages"
+        assert "?" not in ruta
+        assert encabezados["Authorization"] == f"Bearer {token}"
+        assert encabezados["Content-Type"] == "application/json"
+        assert timeout_conexion == 5
+        assert timeout_lectura == 10
+        cuerpo = json.loads(carga.decode())
         assert cuerpo["messaging_product"] == "whatsapp"
         assert cuerpo["recipient_type"] == "individual"
         assert cuerpo["to"] == digitos
         assert not cuerpo["to"].startswith("521")
         assert cuerpo["type"] == "text"
         assert cuerpo["text"]["preview_url"] is False
-        assert "INCIDENTE" in cuerpo["text"]["body"]
-        assert "Detección: SNMP" in cuerpo["text"]["body"]
+        assert "FALLA CRÍTICA" in cuerpo["text"]["body"]
+        assert "*Detección:* SNMP" in cuerpo["text"]["body"]
         if modo["valor"] == "exito":
-            return Respuesta(
+            return 200, json.dumps(
                 {
                     "messaging_product": "whatsapp",
                     "contacts": [{"input": digitos, "wa_id": digitos}],
@@ -318,7 +304,7 @@ def test_meta_guarda_el_id_y_el_error_400_no_marca_entregado(tmp_path, monkeypat
             + digitos
             + f"https://graph.facebook.com/v21.0/{phone_id}/messages?access_token={token}"
         ) * 20
-        crudo = json.dumps(
+        return 400, json.dumps(
             {
                 "error": {
                     "message": "(#131047) Re-engagement message",
@@ -326,16 +312,9 @@ def test_meta_guarda_el_id_y_el_error_400_no_marca_entregado(tmp_path, monkeypat
                     "debug": volcado,
                 }
             }
-        ).encode()
-        raise urllib.error.HTTPError(
-            peticion.full_url,
-            400,
-            "Bad Request",
-            Message(),
-            io.BytesIO(crudo),
         )
 
-    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("notifier.intercambiar_https", intercambiar)
     notificador = NotificadorWhatsAppMeta(
         token,
         phone_id,
@@ -348,8 +327,9 @@ def test_meta_guarda_el_id_y_el_error_400_no_marca_entregado(tmp_path, monkeypat
         gestor.procesar(nodos_desde_muestras(inventario, muestras), enlaces)
         fila = base.abiertos()[0]
         assert fila["estado"] == "abierto"
-        assert fila["notificacion_deteccion"] == "entregado"
-        assert fila["entregado_deteccion"] == 1
+        assert fila["notificacion_deteccion"] == "aceptada"
+        assert fila["entregado_deteccion"] == 0
+        assert fila["estado_solicitud_deteccion"] == "aceptada"
         assert fila["sid_deteccion"] == "wamid.HBgLTEST"
         assert len(llamadas) == 1
 
@@ -362,7 +342,7 @@ def test_meta_guarda_el_id_y_el_error_400_no_marca_entregado(tmp_path, monkeypat
         assert fallo["estado"] == "abierto"
         assert fallo["entregado_deteccion"] == 0
         assert fallo["sid_deteccion"] is None
-        assert fallo["notificacion_deteccion"] == "fallo"
+        assert fallo["notificacion_deteccion"] == "politica"
         assert fallo["error_notificacion"] == "HTTP 400: (#131047) Re-engagement message (code 131047)"
         assert len(llamadas) == 2
         assert base_http.contar_abiertos() == 1

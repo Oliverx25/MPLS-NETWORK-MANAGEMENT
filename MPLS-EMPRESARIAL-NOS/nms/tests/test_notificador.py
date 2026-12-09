@@ -24,13 +24,17 @@ def test_mensaje_en_espanol_trae_los_campos_del_plan():
         marca_tiempo="2026-12-07T23:00:00+00:00",
     )
     for fragmento in (
-        "Identificador: 7",
-        "Dispositivo: pe1",
-        "Interfaz: pe1:ether3",
-        "Enlace: p:ether2--pe1:ether3",
-        "Estado: DOWN",
-        "Detección: SNMP",
-        "Hora: 2026-12-07T23:00:00+00:00",
+        "🚨 *ALERTA DE RED MPLS*",
+        "*Incidente:* INC-7",
+        "*Dispositivo:* pe1",
+        "*Interfaz:* pe1:ether3",
+        "*Enlace:* p:ether2--pe1:ether3",
+        "*Estado:* caído",
+        "FALLA CRÍTICA",
+        "El enlace no pasa tráfico.",
+        "*Detección:* SNMP",
+        "*Fecha:* 2026-12-07T23:00:00+00:00",
+        "NMS | MPLS Enterprise",
     ):
         assert fragmento in texto
     recuperacion = formatear_mensaje(
@@ -43,8 +47,36 @@ def test_mensaje_en_espanol_trae_los_campos_del_plan():
         marca_tiempo="2026-12-07T23:05:00+00:00",
         duracion="5 min 0 s",
     )
-    assert "RECUPERACIÓN" in recuperacion
-    assert "Duración: 5 min 0 s" in recuperacion
+    assert "✅ *SERVICIO RESTABLECIDO*" in recuperacion
+    assert "SERVICIO RECUPERADO" in recuperacion
+    assert "Volvió el enlace que estaba caído." in recuperacion
+    assert "*Duración:* 5 min 0 s" in recuperacion
+    advertencia = formatear_mensaje(
+        fase="deteccion",
+        identificador=8,
+        dispositivo="pe1, p2",
+        interfaz="pe1:ether4",
+        enlace="p2:ether4--pe1:ether4",
+        estado="ADMIN_DOWN",
+        marca_tiempo="2026-12-08T21:00:00+00:00",
+        severidad="advertencia",
+        tipo="admin_down",
+    )
+    assert "ADVERTENCIA" in advertencia
+    assert "No es una caída total." in advertencia
+    corte = formatear_mensaje(
+        fase="deteccion",
+        identificador=9,
+        dispositivo="pe1",
+        interfaz=None,
+        enlace=None,
+        estado="UNREACHABLE",
+        marca_tiempo="2026-12-08T21:00:00+00:00",
+        severidad="critica",
+        tipo="dispositivo",
+    )
+    assert "CORTE DE COMUNICACIÓN" in corte
+    assert "Se cortó la comunicación" in corte
 
 
 def test_modo_prueba_no_construye_el_cliente_de_twilio(monkeypatch):
@@ -397,6 +429,13 @@ def test_callmebot_message_queued_entrega_y_el_error_no_guarda_la_apikey(monkeyp
         assert peticion.full_url.startswith("https://api.callmebot.com/whatsapp.php?")
         if modo["valor"] == "ok":
             return Respuesta("Message queued.")
+        if modo["valor"] == "cola":
+            respuesta = Respuesta(
+                "<p>Message to: +1000<p>Text to send: alerta"
+                "<p><b>Message queued.</b> You will receive it in a few seconds."
+            )
+            respuesta.status = 210
+            return respuesta
         if modo["valor"] == "error":
             return Respuesta(
                 "ERROR: phone rejected. "
@@ -444,6 +483,11 @@ def test_callmebot_message_queued_entrega_y_el_error_no_guarda_la_apikey(monkeyp
         assert "callmebot.com" not in (fallo.error or "")
         assert "https://" not in (fallo.error or "")
         assert len(llamadas) - antes == 2
+
+        modo["valor"] = "cola"
+        encolado = notificador.enviar("alerta")
+        assert encolado.entregado is True
+        assert encolado.clasificacion == "entregado"
 
     assert apikey not in caplog.text
     assert "apikey=" not in caplog.text

@@ -1,4 +1,6 @@
-# CE de la sucursal B, AS 65201. Acepta también el /32 exclusivo.
+# CE de la sucursal B, AS 65201. La LAN 10.10.10.0/24 coincide con la de A,
+# pero este router no comparte enlace ni VRF con CE1.
+# Desde el PE se acepta la LAN del centro de datos y el /32 exclusivo de B.
 /ip address add address=192.168.11.1/31 interface=ether2 network=192.168.11.0
 /ip address add address=10.10.10.1/24 interface=ether3 network=10.10.10.0
 /ip settings set rp-filter=loose

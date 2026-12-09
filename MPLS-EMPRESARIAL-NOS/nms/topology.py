@@ -27,6 +27,15 @@ COLOR = {
     "UNREACHABLE": "#8b97a8",
     "SIN_AGENTE": "#6e7b8b",
 }
+# Anillo por rol. El relleno sigue siendo el estado del nodo.
+ANILLO = {
+    "PE": "#b7d0ff",
+    "P": "#8fe0c8",
+    "CE": "#f0d48a",
+    "cliente": "#93a4b8",
+    "externo": "#d2c4f8",
+}
+TAMANO = {"PE": 44, "P": 44, "CE": 36}
 FORMA = {
     "UP": "ellipse",
     "DOWN": "diamond",
@@ -53,12 +62,12 @@ MARCA = {
     "SIN_AGENTE": "sin agente",
 }
 ANCHO = {
-    "UP": 2,
-    "DOWN": 3,
-    "ADMIN_DOWN": 4,
-    "DEGRADED": 3,
-    "UNKNOWN": 1.5,
-    "UNREACHABLE": 2,
+    "UP": 2.8,
+    "DOWN": 3.6,
+    "ADMIN_DOWN": 4.2,
+    "DEGRADED": 3.4,
+    "UNKNOWN": 1.8,
+    "UNREACHABLE": 2.4,
 }
 
 
@@ -213,106 +222,209 @@ def construir_elementos(inventario: Inventario, anotaciones: Anotaciones) -> tup
 
 
 def _etiqueta_nodo(nodo) -> str:
-    partes = [nodo.nombre, nodo.rol]
-    if nodo.empresa:
-        partes.append(nodo.empresa)
+    """Nombre y rol. La empresa ya figura en el recuadro del grupo."""
     if not nodo.admite_snmp:
-        partes.append("sin SNMP")
-    return "\n".join(partes)
+        return f"{nodo.nombre}\n{nodo.rol}"
+    return nodo.nombre
+
+
+def _etiqueta_con_estado(nodo, estado: str) -> str:
+    return f"{nodo.nombre}\n{nodo.rol} · {MARCA.get(estado, estado)}"
+
+
+def _regla(selector: str, style: dict) -> dict:
+    return {"selector": selector, "style": style}
 
 
 def construir_hoja(inventario: Inventario, anotaciones: Anotaciones, enlaces_por_id: dict, nodos_estado: dict) -> list[dict]:
+    """Hoja oscura. El mapa muestra el estado; el puerto aparece al seleccionar el enlace."""
     hoja: list[dict] = [
-        {
-            "selector": "node",
-            "style": {
+        _regla(
+            "node",
+            {
                 "label": "data(label)",
-                "color": "#e8edf4",
-                "text-outline-width": 2,
+                "color": "#f4f7fb",
+                "text-outline-width": 3,
                 "text-outline-color": "#0e1218",
                 "font-size": 11,
+                "font-weight": 600,
                 "text-wrap": "wrap",
-                "text-max-width": 96,
+                "text-max-width": 136,
+                "text-valign": "bottom",
+                "text-halign": "center",
+                "text-margin-y": 8,
+                "text-events": "no",
                 "background-color": "#5c6778",
-                "width": 42,
-                "height": 42,
+                "border-width": 2,
+                "border-color": "#0b1016",
+                "width": 34,
+                "height": 34,
+                "overlay-opacity": 0,
+                "underlay-color": "#5c6778",
+                "underlay-opacity": 0.28,
+                "underlay-padding": 7,
             },
-        },
-        {
-            "selector": "node[admite_snmp = 'no']",
-            "style": {"shape": "round-rectangle", "background-color": "#5c6778", "width": 54, "height": 36},
-        },
-        {
-            "selector": ":parent",
-            "style": {
+        ),
+        _regla(
+            "node[admite_snmp = 'no']",
+            {
                 "shape": "round-rectangle",
-                "background-opacity": 0.08,
-                "border-width": 1,
-                "padding": 18,
+                "background-color": "#3e4c5e",
+                "width": 66,
+                "height": 30,
+                "border-width": 1.5,
+                "border-color": ANILLO["cliente"],
+                "font-size": 10,
+                "underlay-opacity": 0.14,
+            },
+        ),
+        _regla(
+            "node.rol-externo",
+            {
+                "shape": "hexagon",
+                "background-color": "#3a3158",
+                "border-color": ANILLO["externo"],
+                "border-style": "dashed",
+                "width": 46,
+                "height": 46,
+                "color": "#f6f0ff",
+            },
+        ),
+        _regla(
+            ":parent",
+            {
+                "shape": "round-rectangle",
+                "background-opacity": 0.2,
+                "border-width": 1.5,
+                "border-opacity": 0.95,
+                "padding": 34,
                 "text-valign": "top",
                 "text-halign": "center",
-                "font-size": 12,
-                "text-margin-y": -2,
+                "text-margin-y": 8,
+                "text-max-width": 168,
+                "font-size": 11,
+                "font-weight": 600,
+                "text-outline-width": 0,
+                "underlay-opacity": 0,
             },
-        },
-        {
-            "selector": "edge",
-            "style": {
+        ),
+        _regla(
+            "edge",
+            {
                 "curve-style": "bezier",
-                "width": 2,
+                "width": 2.8,
+                "line-cap": "round",
                 "line-color": "#8b97a8",
-                "label": "data(label)",
-                "font-size": 9,
-                "color": "#d5dbe6",
-                "text-background-color": "#0e1218",
-                "text-background-opacity": 0.9,
-                "text-background-padding": 2,
+                "opacity": 0.96,
+                "font-size": 11,
+                "font-weight": 600,
+                "color": "#d5deea",
                 "text-rotation": "autorotate",
+                "text-background-color": "#10161e",
+                "text-background-opacity": 0.94,
+                "text-background-padding": 2,
+                "text-events": "no",
+                "overlay-opacity": 0,
+                "z-index": 1,
             },
-        },
-        {
-            "selector": ":selected",
-            "style": {"border-width": 3, "border-color": "#d6e4ff", "line-color": "#d6e4ff"},
-        },
+        ),
     ]
     for grupo in anotaciones.grupos.values():
         hoja.append(
-            {
-                "selector": f"node[id = '{grupo.identificador}']",
-                "style": {
+            _regla(
+                f"node[id = '{grupo.identificador}']",
+                {
                     "background-color": grupo.borde,
                     "border-color": grupo.borde,
                     "color": grupo.etiqueta,
                 },
-            }
+            )
         )
     for nombre, nodo in inventario.nodos.items():
         if not nodo.admite_snmp:
             continue
         estado = nodos_estado.get(nombre, "UNKNOWN")
+        color = COLOR.get(estado, COLOR["UNKNOWN"])
+        medida = TAMANO.get(nodo.rol, 36)
         hoja.append(
-            {
-                "selector": f"node[id = '{nombre}']",
-                "style": {
-                    "background-color": COLOR.get(estado, COLOR["UNKNOWN"]),
+            _regla(
+                f"node[id = '{nombre}']",
+                {
+                    "background-color": color,
+                    "border-color": ANILLO.get(nodo.rol, "#d0d7e2"),
+                    "border-width": 2.5,
                     "shape": FORMA.get(estado, "hexagon"),
-                    "label": f"{_etiqueta_nodo(nodo)}\n{MARCA.get(estado, estado)}",
+                    "width": medida,
+                    "height": medida,
+                    "underlay-color": color,
+                    "underlay-shape": FORMA.get(estado, "ellipse"),
+                    "label": _etiqueta_con_estado(nodo, estado),
                 },
-            }
+            )
         )
     for enlace in inventario.enlaces:
         observado = enlaces_por_id.get(enlace.identificador)
         estado = observado.estado if observado else "UNKNOWN"
-        texto = f"{enlace.extremo_a.interfaz} — {enlace.extremo_b.interfaz} · {MARCA.get(estado, estado)}"
-        hoja.append(
+        color = COLOR.get(estado, COLOR["UNKNOWN"])
+        estilo = {
+            "line-color": color,
+            "line-style": LINEA.get(estado, "dotted"),
+            "width": ANCHO.get(estado, 2),
+        }
+        if estado != "UP":
+            estilo.update(
+                {
+                    "label": MARCA.get(estado, estado),
+                    "color": color,
+                    "font-size": 11,
+                    "font-weight": 700,
+                    "text-background-color": "#0e1218",
+                    "text-background-opacity": 1,
+                    "text-background-padding": 3,
+                    "z-index": 4,
+                }
+            )
+        hoja.append(_regla(f"edge[id = '{enlace.identificador}']", estilo))
+    # Al final, para que ganen al color de rol y al grosor del enlace sano.
+    hoja.append(
+        _regla(
+            "node:selected",
             {
-                "selector": f"edge[id = '{enlace.identificador}']",
-                "style": {
-                    "line-color": COLOR.get(estado, COLOR["UNKNOWN"]),
-                    "line-style": LINEA.get(estado, "dotted"),
-                    "width": ANCHO.get(estado, 2),
-                    "label": texto,
-                },
-            }
+                "border-color": "#f7f9ff",
+                "border-width": 3.5,
+                "underlay-opacity": 0.55,
+                "underlay-padding": 10,
+            },
         )
+    )
+    hoja.append(
+        _regla(
+            "node.grupo:selected",
+            {
+                "underlay-opacity": 0,
+                "border-width": 2,
+                "border-color": "#f7f9ff",
+                "background-opacity": 0.3,
+            },
+        )
+    )
+    hoja.append(
+        _regla(
+            "edge:selected",
+            {
+                "width": 5.5,
+                "opacity": 1,
+                "z-index": 9,
+                "font-size": 11,
+                "color": "#f7f9ff",
+                "text-background-opacity": 1,
+                "source-label": "data(puerto_a)",
+                "target-label": "data(puerto_b)",
+                "source-text-offset": 46,
+                "target-text-offset": 46,
+                "source-text-margin-y": -11,
+                "target-text-margin-y": -11,
+            },
+        )
+    )
     return hoja

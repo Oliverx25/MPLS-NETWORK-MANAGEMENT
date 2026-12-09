@@ -25,7 +25,7 @@ Las siglas de la L3VPN (MPLS, OSPF, LDP, BGP, VRF, RD, RT, PHP, BFD, CHR) y el r
 | SQLite | El archivo `nms/datos/nms.sqlite`, con incidentes y avisos. No se versiona. |
 | Dash | El marco de la interfaz, versión 2.18.2, con Cytoscape 1.0.2 para el mapa. |
 | Twilio | El proveedor previsto para WhatsApp. Sin credenciales el notificador no lo llama. |
-| WhatsApp | El canal de aviso. WAP-01 y WAP-02 quedan pendientes de credenciales. El modo prueba no es una entrega. |
+| WhatsApp | El canal de aviso. En este laboratorio lo entrega CallMeBot. El modo prueba no es una entrega. |
 | Grafana | El tablero en `127.0.0.1:3001`. Su health respondió. Su mapa no incluye `inet`. |
 | inet | Nodo de prueba con `203.0.113.10` y `198.51.100.10`, sin reenvío entre las dos interfaces. |
 | Containerlab | El orquestador del laboratorio. El nombre es `mpls-nos`. El paralelo `mpls-empresa` no se toca. |

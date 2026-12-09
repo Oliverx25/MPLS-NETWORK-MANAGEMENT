@@ -1,0 +1,3086 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reporte MPLS</title>
+<style>
+@page { size: Letter; margin: 16mm 14mm 16mm 14mm; }
+html, body { background: #fff; color: #1a1a1a; }
+body { font-family: "Liberation Sans", "DejaVu Sans", sans-serif; font-size: 11pt; line-height: 1.4; }
+h1 { font-size: 18pt; margin: 0 0 0.6em; }
+h2 { font-size: 14pt; margin: 1.2em 0 0.4em; border-bottom: 1px solid #ccc; page-break-after: avoid; }
+h3 { font-size: 12pt; margin: 1em 0 0.3em; page-break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+pre { white-space: pre-wrap; word-break: break-word; background: #f3f3f3; padding: 8px; font-size: 8.5pt; font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; }
+code { font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; font-size: 9pt; }
+table { border-collapse: collapse; width: 100%; margin: 0.6em 0 1em; font-size: 10pt; }
+th, td { border: 1px solid #888; padding: 4px 6px; vertical-align: top; }
+th { background: #eee; }
+</style>
+</head>
+<body>
+<h1 id="sistema-de-gestion-sobre-la-l3vpn-mpls-del-laboratorio-mpls-nos">Sistema de gestión sobre la L3VPN MPLS del laboratorio mpls-nos</h1>
+<p><strong>Asignatura:</strong> Administración de Servicios en Red</p>
+<p><strong>Profesor:</strong> Fabian Gaspar Medina</p>
+<p><strong>Institución:</strong> Instituto Politécnico Nacional — ESCOM</p>
+<p><strong>Fecha:</strong> 8 de diciembre de 2026</p>
+<p><strong>Integrantes</strong></p>
+<table>
+<thead>
+<tr>
+<th>Nombre</th>
+<th>Boleta</th>
+<th>Correo</th>
+<th>Firma</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oliver Jesus Olvera Olvera</td>
+<td>2022630609</td>
+<td>(pendiente)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Laboratorio:</strong> <code>mpls-nos</code>, MikroTik CHR 7.24.5, gestión <code>172.20.22.0/24</code>.</p>
+<p><strong>Repositorio de trabajo:</strong> <code>/home/oliverx25/MPLS-NETWORK-MANAGEMENT/MPLS-EMPRESARIAL-NOS</code>.</p>
+<hr />
+<h2 id="indice">Índice</h2>
+<ol>
+<li>Introducción</li>
+<li>Problema</li>
+<li>Objetivos</li>
+<li>Marco teórico</li>
+<li>Justificación</li>
+<li>Arquitectura</li>
+<li>Topología real</li>
+<li>Metodología</li>
+<li>Implementación</li>
+<li>Explicación del código</li>
+<li>Configuración</li>
+<li>Pruebas reales</li>
+<li>Evidencias</li>
+<li>Resultados</li>
+<li>Limitaciones</li>
+<li>Conclusiones</li>
+<li>Referencias</li>
+<li>Anexos</li>
+</ol>
+<hr />
+<h2 id="1-introduccion">1. Introducción</h2>
+<p>La materia pide una topología de GNS3. El profesor autorizó Containerlab en su lugar. Este laboratorio se llama <code>mpls-nos</code> y la interfaz dibuja esa topología, no un archivo de GNS3.</p>
+<p>El laboratorio ya ofrecía una VPN de capa 3 sobre MPLS con ocho routers MikroTik CHR y cuatro clientes. Dos empresas usan las mismas direcciones de LAN y quedan separadas por VRF. Este trabajo añade, sobre esa VPN y sin reconstruirla, tres piezas: un agente SNMP de solo lectura en cada CHR, direcciones de LAN entregadas por DHCP y una traducción de direcciones hacia un nodo de prueba llamado <code>inet</code>. Encima del agente corre un NMS en Python que consulta esos routers, dibuja la topología y registra incidentes.</p>
+<p>El laboratorio paralelo de FRRouting (<code>mpls-empresa</code>, gestión <code>172.20.21.0/24</code>) permaneció encendido. Las medidas de este reporte salen de <code>mpls-nos</code>.</p>
+<h2 id="2-problema">2. Problema</h2>
+<p>Quien opera la VPN veía el tablero de Grafana, alimentado por la API REST de RouterOS, y no tenía un sondeo SNMP propio ni un registro de incidentes ligado al estado de las interfaces. Las direcciones de los clientes estaban fijas en el arranque, así que no había un intercambio DHCP que mostrar. Tampoco había un destino externo a la VPN donde comprobar que la traducción de una sucursal no se anuncia al núcleo.</p>
+<p>Hacía falta un proceso que leyera el agente estándar de los CHR, distinguiera un enlace apagado por el administrador de un router que no responde, y guardara el incidente aunque el aviso por mensajería no salga.</p>
+<h2 id="3-objetivos">3. Objetivos</h2>
+<ul>
+<li>Dejar SNMP v2c de solo lectura en los ocho CHR, aceptando consultas solo desde la red de gestión.</li>
+<li>Entregar por DHCP, con reserva de MAC, las mismas direcciones que ya usaban la VPN y Grafana, sin pisar la ruta de gestión de Docker.</li>
+<li>Traducir en el CE de cada sucursal únicamente el tráfico que sale hacia <code>inet</code>, y comprobar que el tráfico de la VPN no incrementa ese contador.</li>
+<li>Construir un NMS que tome el inventario del YAML de Containerlab, sondee en segundo plano, dibuje la topología y abra y cierre incidentes en SQLite.</li>
+<li>Documentar con los comandos y las salidas que sí se ejecutaron, y dejar explícito lo que no se pudo hacer.</li>
+</ul>
+<h2 id="4-marco-teorico">4. Marco teórico</h2>
+<p>Una L3VPN separa las tablas de rutas de cada cliente. En este laboratorio la empresa A vive en la VRF <code>CUST</code> (RD <code>65000:1</code>, RT <code>65000:100</code>) y la empresa B en <code>CUST_B</code> (RD <code>65000:201</code> en PE1 y <code>65000:202</code> en PE2, RT <code>65000:200</code>). El núcleo aprende las loopbacks con OSPF y las etiquetas de transporte con LDP. Entre los PE hay MP-BGP de la familia VPNv4. El recorrido de un pedido y el significado de cada sigla de ese camino están en <code>GLOSARIO_Y_EXPLICACION.md</code>.</p>
+<p>SNMP versión 2c identifica al lector con una comunidad que viaja en claro. El agente de RouterOS 7.24.5 ya implementa IF-MIB y SNMPv2-MIB. <code>ifIndex</code> es un índice del agente, no el número que aparece en el nombre <code>ether3</code>. <code>ifAdminStatus</code> e <code>ifOperStatus</code> valen 1 cuando la interfaz está arriba y 2 cuando está abajo. <code>ifHCInOctets</code> es un contador de 64 bits. En una red de producción la recomendación es SNMPv3 con autenticación y cifrado (<code>authPriv</code>); este laboratorio no lo configura y lo deja escrito en <code>docs/SNMP.md</code>.</p>
+<p>DHCP (RFC 2131) obtiene una dirección con Discover, Offer, Request y ACK. A la mitad del tiempo de concesión el cliente intenta renovar (T1) con un Request unicast, sin repetir el Discover. NAT de origen, en la forma masquerade de RouterOS, sustituye la dirección de origen de los paquetes que salen por una interfaz concreta. Si la regla exige esa interfaz de salida, el tráfico que entra a la VPN por otra interfaz no coincide y no se traduce.</p>
+<h2 id="5-justificacion">5. Justificación</h2>
+<p>Instalar Net-SNMP dentro del CHR obligaría a sustituir la imagen. El agente que ya trae RouterOS basta, y el NMS habla con él mediante PySNMP. Un <code>dnsmasq</code> aparte quedaría fuera del gateway que ya es el CE. La traducción se hace con <code>/ip firewall nat</code> porque dentro de RouterOS no hay nftables, y el filtro BGP <code>hacia-pe</code> ya rechaza lo que no es la LAN del cliente, así que el prefijo hacia <code>inet</code> no entra en la VPN.</p>
+<p>El sondeo vive en un hilo y la interfaz solo lee la última muestra. Así un navegador lento no retrasa la detección. El incidente se confirma con varias muestras seguidas para no avisar por un único timeout. El aviso de WhatsApp está en otro módulo: si Twilio no está configurado, la fila del incidente sigue existiendo y no se marca como entregada.</p>
+<h2 id="6-arquitectura">6. Arquitectura</h2>
+<pre><code class="language-text">Navegador  --  127.0.0.1:8050  --  Dash
+                                    |
+                                    lee la última muestra
+                                    |
+Sondeo (hilo, cada 5 s)  --  PySNMP UDP/161  --  8 CHR en 172.20.22.0/24
+        |
+        +-- SQLite (incidentes y avisos)
+        |
+        +-- notificador (modo prueba, o Twilio si hay credenciales)
+
+pc / srv  -- DHCP en ether3 del CE --  LAN 10.10.10.0/24 o 10.20.20.0/24
+ce1 / ce-b1  -- NAT solo por ether4 --  inet (203.0.113.10 y 198.51.100.10)
+ce  -- sin NAT --  PE  --  núcleo MPLS  --  la otra sede
+</code></pre>
+<p>Grafana permanece en <code>127.0.0.1:3001</code>, alimentado por su colector REST. El NMS no monta el socket de Docker y no lee métricas de ese colector. Se une a la red Docker <code>mpls-nos-mgmt</code> para que el origen de SNMP caiga en <code>172.20.22.0/24</code>.</p>
+<h2 id="7-topologia-real">7. Topología real</h2>
+<p>Trece nodos en el YAML actual. Ocho CHR <code>mikrotik/chr:7.24.5</code>, cuatro clientes <code>python:3.12-alpine</code> y <code>inet</code> en la misma imagen. Gestión:</p>
+<table>
+<thead>
+<tr>
+<th>Nodo</th>
+<th>Gestión</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pe1, p, pe2, p2</td>
+<td>172.20.22.11–14</td>
+</tr>
+<tr>
+<td>ce1, ce2, ce-b1, ce-b2</td>
+<td>172.20.22.21–24</td>
+</tr>
+<tr>
+<td>pc-a, srv-a, pc-b, srv-b</td>
+<td>172.20.22.31–34</td>
+</tr>
+<tr>
+<td>inet</td>
+<td>172.20.22.40</td>
+</tr>
+</tbody>
+</table>
+<p><code>ether1</code> de cada CHR es la gestión (<code>eth0</code> del contenedor) y queda fuera de OSPF, LDP y de las VRF de cliente. Las LAN de datos siguen siendo <code>10.10.10.0/24</code> en las sucursales y <code>10.20.20.0/24</code> en los centros de datos. <code>srv-b</code> conserva <code>10.202.20.10/32</code> en loopback. Hacia <code>inet</code>, <code>ce1</code> usa <code>203.0.113.1/24</code> en ether4 e <code>inet</code> usa <code>203.0.113.10/24</code>. <code>ce-b1</code> usa <code>198.51.100.1/24</code> e <code>inet</code> usa <code>198.51.100.10/24</code> en la otra interfaz. <code>inet</code> tiene el reenvío IP en 0.</p>
+<p>El camino principal de PE1 hacia PE2 es ether3 hacia <code>p</code>, costo OSPF 10. Ese es el enlace que la prueba de falla deshabilita.</p>
+<h2 id="8-metodologia">8. Metodología</h2>
+<ol>
+<li>Se auditó el laboratorio vivo sin cambiar routers. El resultado está en <code>docs/AUDITORIA_INICIAL.md</code>. La VPN respondía y no hubo reparación previa.</li>
+<li>Se añadieron los fragmentos SNMP, DHCP y NAT, se copió la aplicación de pedidos y se redesplegó solo <code>mpls-nos</code> desde este repositorio. <code>mpls-empresa</code> siguió en 12 contenedores.</li>
+<li>Se midió SNMP, la baja de <code>pe1 ether3</code>, DHCP y NAT. Esas salidas están en <code>docs/PRUEBAS_INFRA.md</code> y en <code>docs/evidencias/</code>.</li>
+<li>Se arrancó el NMS contra ese laboratorio, ya sano, sin volver a desplegar los CHR. La pasada está en <code>docs/PRUEBAS_NMS.md</code>.</li>
+<li>Lo que no se pudo ejecutar queda en la matriz como pendiente o parcial, con el comando que habría que lanzar.</li>
+</ol>
+<p>No se inventan capturas. Donde un archivo pcap solo contiene la cabecera, se dice así.</p>
+<h2 id="9-implementacion">9. Implementación</h2>
+<p>El agente SNMP se habilita en la VRF <code>mgmt</code>. La comunidad <code>mpls-ro</code> tiene <code>read-access</code> y no tiene <code>write-access</code>, y su lista de direcciones es <code>172.20.22.0/24</code>. La comunidad <code>public</code> se deshabilita. Una regla de input descarta UDP/161 cuyo origen esté fuera de esa subred. RouterOS 7.24.5 no lista un servicio <code>snmp</code> en <code>/ip service</code>; el fragmento no intenta un <code>set</code> que fallaría el import.</p>
+<p>DHCP vive en <code>ether3</code> de cada CE, concesión 10 minutos, DNS igual al gateway, y una reserva para la MAC que Containerlab fija en el enlace. El arranque del cliente usa <code>udhcpc</code>. El hook instala la dirección y no instala una ruta por defecto en <code>eth1</code>, de modo que la default del contenedor sigue siendo <code>172.20.22.1</code> por <code>eth0</code>.</p>
+<p>La regla NAT es <code>srcnat masquerade</code> con <code>out-interface=ether4</code> y <code>src-address=10.10.10.0/24</code>. No se añade ruta por defecto en la tabla principal. El filtro <code>hacia-pe</code> no se modificó.</p>
+<p>El NMS lee el YAML, consulta los ocho CHR, clasifica interfaces y enlaces, y escribe incidentes en SQLite. La interfaz es Dash con Cytoscape, posiciones tomadas de las anotaciones de TopoViewer. El primer arranque contra el YAML real falló: varios enlaces declaran el extremo como mapa (<code>node</code>, <code>interface</code>, <code>mac</code>) y el parser solo aceptaba <code>nodo:interfaz</code>. Se aceptaron las dos formas y se reconstruyó la imagen.</p>
+<h2 id="10-explicacion-del-codigo">10. Explicación del código</h2>
+<p><code>cargar_inventario</code> recorre <code>topology.nodes</code> y <code>topology.links</code>. <code>_partir_extremo</code> distingue un diccionario de una cadena. El identificador del enlace ordena los dos extremos para que el mismo cable tenga una sola clave. La tabla <code>CATALOGO</code> asigna rol, empresa y sede; un CHR desconocido admite SNMP y un Linux desconocido no.</p>
+<p><code>GestorSnmp.consultar</code> pide <code>sysDescr</code>, <code>sysUpTime</code> y <code>sysName</code>, descubre <code>ifIndex</code> por <code>ifName</code> y, si hace falta, por <code>ifDescr</code>, y lee los contadores de 64 bits. Si el agente no los entrega, el código cae a los de 32 bits y lo marca. En este laboratorio no hizo falta. Si la consulta falla, el nodo queda inalcanzable y sus interfaces no se rellenan como caídas. <code>poller.py</code> publica una línea por ciclo con el <code>sysName</code> de cada router y, si PE1 respondió, el admin, el oper y el estado de <code>ether3</code>. Esa línea no incluye la comunidad.</p>
+<p><code>clasificar_interfaz</code> devuelve <code>ADMIN_DOWN</code> cuando el admin es 2, antes de mirar el oper. <code>correlacionar_enlace</code> elige el peor estado de los dos extremos. <code>GestorIncidentes</code> cuenta muestras consecutivas. Con el umbral en 3, la tercera muestra mala abre la fila y la tercera buena la cierra. Hay una clave por enlace. <code>ether1</code> y la loopback no se vigilan.</p>
+<p><code>crear_notificador</code> devuelve el modo prueba si <code>WHATSAPP_ENABLED</code> no es <code>true</code> o si falta alguna de las cuatro variables de Twilio. <code>NotificadorWhatsAppTwilio</code> solo pone <code>entregado</code> cuando el estado es <code>delivered</code> o <code>read</code>.</p>
+<p><code>simular-falla-pe1-ether3.sh</code> deshabilita la interfaz por la API REST y registra un <code>trap</code> que la vuelve a habilitar. <code>ESPERA_CAIDA</code>, por defecto 0, duerme con la interfaz apagada los segundos que se le pasen, para que el umbral del NMS pueda cumplirse. <code>desplegar-mpls-nos.sh</code> termina con <code>docker compose -f nms/compose.yml up -d --build</code>. <code>destruir-mpls-nos.sh</code> hace el <code>down</code> de ese proyecto antes de destruir la topología, rechaza cualquier archivo que no declare <code>name: mpls-nos</code> y compara el número de contenedores de <code>mpls-empresa</code> antes y después.</p>
+<h2 id="11-configuracion">11. Configuración</h2>
+<p>Dependencias fijadas en <code>nms/requirements.txt</code>: Dash 2.18.2, dash-cytoscape 1.0.2, PySNMP 7.1.35, pyasn1 0.6.5, PyYAML 6.0.4, python-dotenv 1.2.4, twilio 9.14.0 y pytest 9.2.0. La imagen base es <code>python:3.12-slim</code>. En la construcción del 2026-12-07 las ruedas se instalaron sin compilador adicional.</p>
+<p>Variables con efecto en el laboratorio, y su valor por defecto:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NMS_INTERVALO</td>
+<td>5</td>
+</tr>
+<tr>
+<td>NMS_MUESTRAS_INCIDENTE</td>
+<td>3</td>
+</tr>
+<tr>
+<td>NMS_COMUNIDAD_SNMP</td>
+<td>mpls-ro</td>
+</tr>
+<tr>
+<td>NMS_PUERTO</td>
+<td>8050, publicado en 127.0.0.1</td>
+</tr>
+<tr>
+<td>NMS_GRAFANA_URL</td>
+<td>http://127.0.0.1:3001</td>
+</tr>
+<tr>
+<td>WHATSAPP_ENABLED</td>
+<td>false</td>
+</tr>
+</tbody>
+</table>
+<p><code>nms/.env</code> no se versiona. El ejemplo está en <code>nms/.env.example</code>.</p>
+<p>El contenedor del NMS, en la prueba, obtuvo <code>172.20.22.3</code> en <code>mpls-nos-mgmt</code>. Esa dirección está dentro del prefijo que la comunidad acepta.</p>
+<h2 id="12-pruebas-reales">12. Pruebas reales</h2>
+<p>La auditoría previa, con direcciones estáticas, midió OSPF en <code>Full</code> en el núcleo, vecinos LDP operativos, las sesiones eBGP de las cuatro sedes y la VPNv4 entre PE1 y PE2. <code>pc-a</code> llegó a <code>10.20.20.10</code> (2/2, ttl 60) y no obtuvo respuesta de <code>10.202.20.10</code>. <code>pc-b</code> llegó a los dos destinos. Grafana en el puerto 3001 respondió <code>database: ok</code>, versión 11.6.3.</p>
+<p>Después del redespliegue:</p>
+<ul>
+<li><code>sysName</code> correcto en los ocho routers. La comunidad <code>public</code> no obtuvo respuesta de PE1.</li>
+<li><code>ether3</code> de PE1 es el ifIndex 4. <code>ifHCInOctets</code> respondió Counter64.</li>
+<li>Al deshabilitar <code>pe1 ether3</code>, admin y oper fueron <code>INTEGER: 2</code>. Se restauró por el <code>trap</code>. El primer ping perdió 1 de 3. El siguiente, con la vecindad OSPF otra vez en <code>Full</code>, fue 3/3, ttl 60, rtt 3.5–6.2 ms.</li>
+<li>Los cuatro clientes recibieron la IP reservada, máscara <code>255.255.255.0</code>, gateway y DNS del gateway, concesión 600 s. La ruta default siguió en <code>eth0</code>.</li>
+<li>DORA de <code>pc-a</code> capturado. La renovación capturada es Request/ACK provocado con <code>SIGUSR1</code>, no el T1 espontáneo de 300 s.</li>
+<li>NAT de A: la LAN ve <code>10.10.10.10</code> y <code>inet</code> ve <code>203.0.113.1</code>, secuencia TCP <code>608110717</code>, HTTP 200. El contador de ce1 subió a 1 paquete / 60 bytes con <code>wget</code> y no se movió con 3 ping a <code>10.20.20.10</code>. Ese ICMP no aparece en <code>inet</code> (<code>mpls-sin-nat-inet.pcap</code>, 24 bytes, solo cabecera). <code>pc-a</code> agotó el tiempo contra <code>198.51.100.10</code>.</li>
+<li>NAT de B: <code>inet</code> ve <code>198.51.100.1</code>, secuencia <code>891815196</code>, HTTP 200.</li>
+<li>PE1 no tiene esas rutas externas. <code>inet</code> tiene <code>ip_forward=0</code>.</li>
+</ul>
+<p>El NMS, sin redesplegar los CHR:</p>
+<ul>
+<li><code>curl</code> a <code>http://127.0.0.1:8050/</code> devolvió <code>HTTP/1.1 200 OK</code> (Werkzeug/3.0.6, Python/3.12.16, 4053 bytes).</li>
+<li><code>/_dash-layout</code> devolvió HTTP 200 y 17381 bytes, con los trece nodos, <code>inet</code> incluido.</li>
+<li>El registro de sondeo, desde <code>2026-12-07T23:56:00+00:00</code>, lista los ocho <code>sysName</code> y <code>pe1.ether3 ifIndex=4 admin=1 oper=1 estado=UP</code>. El panel de PE1 mostró <code>RouterOS CHR 7.24.5 (stable)</code> y <code>ether3</code> operativa con contador de 64 bits.</li>
+<li><code>ESPERA_CAIDA=35 bash scripts/simular-falla-pe1-ether3.sh</code> salió con código 0. SNMP volvió a ver <code>INTEGER: 2</code>. El ping de esta ejecución fue 3/3, ttl 60 (la pérdida de un paquete es la de la pasada de infraestructura, no esta).</li>
+<li>El incidente 1 se abrió a las <code>2026-12-07T23:58:02+00:00</code> (<code>admin_down</code>, enlace <code>p:ether2--pe1:ether3</code>, interfaz <code>pe1:ether3</code>) y se cerró a las <code>2026-12-07T23:58:37+00:00</code>, duración 35 s. Los dos avisos quedaron en <code>modo_prueba</code>, <code>entregado=0</code>, sin SID.</li>
+<li>En la muestra que abrió el incidente, el detalle guardado dice <code>p:ether2=UP</code>. El enlace se clasificó <code>ADMIN_DOWN</code> por el extremo de PE1.</li>
+<li><code>ether3</code> volvió a <code>admin=1 oper=1 estado=UP</code> en la muestra <code>2026-12-07T23:58:25+00:00</code> y se mantuvo así.</li>
+<li><code>pytest</code> dentro de la imagen: <code>36 passed</code>.</li>
+<li><code>scripts/verificar-prerrequisitos.sh</code>: prerrequisitos listos, 12 contenedores de <code>mpls-empresa</code>, aviso de que el anfitrión no tiene <code>snmpget</code>.</li>
+<li>Grafana, al terminar, seguía con <code>database: ok</code> en el puerto 3001. El NMS seguía healthy en el 8050.</li>
+</ul>
+<h2 id="13-evidencias">13. Evidencias</h2>
+<p>Archivos en <code>docs/evidencias/</code>, tamaños medidos con <code>ls -l</code> el 2026-12-07. No hay capturas de pantalla en el repositorio; este reporte no inserta imágenes inventadas.</p>
+<table>
+<thead>
+<tr>
+<th>Archivo</th>
+<th>Bytes</th>
+<th>Qué es</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>snmp.txt</td>
+<td>5591</td>
+<td><code>sysName</code>, ifName de PE1 y Counter64</td>
+</tr>
+<tr>
+<td>falla-ether3.txt</td>
+<td>782</td>
+<td>INTEGER 2 y la restauración de la pasada de infraestructura</td>
+</tr>
+<tr>
+<td>dora-pc-a.pcap</td>
+<td>1456</td>
+<td>Discover, Offer, Request, ACK</td>
+</tr>
+<tr>
+<td>renovacion-pc-a.pcap</td>
+<td>740</td>
+<td>Request/ACK por SIGUSR1</td>
+</tr>
+<tr>
+<td>nat-lan-pc-a.pcap</td>
+<td>978</td>
+<td>HTTP en la LAN de A</td>
+</tr>
+<tr>
+<td>nat-inet-eth1.pcap</td>
+<td>978</td>
+<td>El mismo flujo, origen <code>203.0.113.1</code></td>
+</tr>
+<tr>
+<td>nat-lan-pc-b.pcap</td>
+<td>775</td>
+<td>HTTP en la LAN de B</td>
+</tr>
+<tr>
+<td>nat-inet-eth2.pcap</td>
+<td>775</td>
+<td>El mismo flujo, origen <code>198.51.100.1</code></td>
+</tr>
+<tr>
+<td>mpls-sin-nat-pc-a.pcap</td>
+<td>708</td>
+<td>ICMP de la VPN en la LAN, origen sin traducir</td>
+</tr>
+<tr>
+<td>mpls-sin-nat-inet.pcap</td>
+<td>24</td>
+<td>Solo cabecera pcap; ese ICMP no salió por ether4</td>
+</tr>
+<tr>
+<td>conectividad-nat.txt</td>
+<td>4814</td>
+<td>Notas de la pasada de NAT</td>
+</tr>
+<tr>
+<td>capturas.txt</td>
+<td>98</td>
+<td>Índice breve de capturas</td>
+</tr>
+<tr>
+<td>despliegue.log</td>
+<td>14301</td>
+<td>Registro del deploy de Containerlab</td>
+</tr>
+</tbody>
+</table>
+<p>La base <code>nms/datos/nms.sqlite</code> no se versiona. En el momento de la prueba contenía el incidente 1 en estado <code>recuperado</code> y dos filas en <code>avisos</code>.</p>
+<h2 id="14-resultados">14. Resultados</h2>
+<p>El agente de los ocho CHR responde a la comunidad de laboratorio y no responde a <code>public</code>. El NMS, desde <code>172.20.22.3</code>, lee esos agentes, muestra la topología del YAML (con <code>inet</code>) y abrió y cerró un incidente de <code>pe1 ether3</code> cuando el script la deshabilitó y la restauró. DHCP entregó las cuatro reservas y la API de pedidos respondió la empresa correcta. NAT tradujo el HTTP de cada sucursal y no tradujo el ping de la VPN. El 7 de diciembre el aviso del incidente 1 quedó en modo prueba. El 8 de diciembre, con CallMeBot activo, se repitió la baja de <code>pe1 ether3</code>. SNMP volvió a ver admin y oper en <code>INTEGER: 2</code> (ifIndex 4). El incidente 2 se abrió a las 20:49:52Z y se cerró a las 20:50:37Z, 45 s. Los dos avisos, detección y recuperación, quedaron <code>entregado=1</code>. El ping de la empresa A, ya restaurado el enlace, fue 3/3.</p>
+<p><code>sudo apt-get install snmp</code> no instaló el paquete. Las consultas de aceptación usaron Net-SNMP 5.9.5.2 dentro de un contenedor con la red del anfitrión.</p>
+<h2 id="15-limitaciones">15. Limitaciones</h2>
+<ul>
+<li>SNMPv3, traps y SNMP SET no están implementados.</li>
+<li>Twilio no contestó. El aviso que sí salió es el de CallMeBot, en el incidente automático 2. La clave no está en este reporte. CallMeBot puede tardar en mostrar el mensaje en el teléfono aunque la API ya lo haya aceptado.</li>
+<li>La renovación DHCP capturada se forzó con <code>SIGUSR1</code>. El T1 espontáneo de 300 s no se esperó.</li>
+<li>El paquete <code>snmp</code> del anfitrión no está instalado, porque <code>sudo</code> pide contraseña.</li>
+<li>El mapa de Grafana no incluye <code>inet</code>: no se regeneró. El health de Grafana sí respondió (OBS-01, parcial).</li>
+<li>El PDF se genera aparte, a partir de este Markdown. El anexo de código que sigue es el que estaba en el archivo al redactarlo; el código vigente del aviso está en <code>nms/notifier.py</code>.</li>
+<li>Al abrir el incidente de prueba, el extremo remoto <code>p:ether2</code> seguía en <code>UP</code> en esa muestra. La clasificación del enlace usó <code>ADMIN_DOWN</code> de PE1. No se dejó <code>ether3</code> apagada.</li>
+<li>La interfaz se comprobó por HTTP, por <code>/_dash-layout</code>, por el callback del panel y, ya con el incidente cerrado, abriendo <code>http://127.0.0.1:8050/</code> en el navegador. A las <code>2026-12-08T00:05:30+00:00</code> la barra decía operativo, 8 de 8 routers disponibles, 15 enlaces activos y 0 incidentes abiertos. La tabla mostraba el incidente 1 recuperado y el aviso en modo prueba. El mapa, dibujado en un canvas, incluye <code>inet</code>. No se hizo clic sobre un nodo en esa vista.</li>
+</ul>
+<h2 id="16-conclusiones">16. Conclusiones</h2>
+<p>La L3VPN que ya estaba desplegada admite un sondeo SNMP de solo lectura sin cambiar las LAN ni la gestión, y sin tocar el laboratorio FRR. DHCP con reserva conserva las direcciones que la aplicación y Grafana esperan, y el DORA queda capturado. La traducción de la sucursal se queda en el CE: el contador de la regla se mueve con el HTTP hacia <code>inet</code> y no con el ping que cruza la VPN.</p>
+<p>El NMS distingue el inventario declarado del estado medido, confirma la falla con tres muestras y guarda el incidente aunque el mensajero esté en modo prueba. Eso se observó el 2026-12-07 con <code>pe1 ether3</code>: el incidente 1 duró 35 s y <code>ether3</code> volvió a operar. El 8 de diciembre el incidente 2 repitió esa baja con CallMeBot ya activo: los dos avisos quedaron entregados y el enlace volvió. Siguen pendientes la renovación DHCP al T1 de cinco minutos y el paquete <code>snmp</code> del anfitrión. El detalle está en <code>docs/MATRIZ_PRUEBAS.md</code>.</p>
+<h2 id="17-referencias">17. Referencias</h2>
+<ol>
+<li>J. Case, K. McCloghrie, M. Rose y S. Waldbusser, «Management Information Base for Version 2 of the Simple Network Management Protocol (SNMPv2)», RFC 1907, 1996.</li>
+<li>K. McCloghrie y F. Kastenholz, «The Interfaces Group MIB», RFC 2863, 2000.</li>
+<li>R. Droms, «Dynamic Host Configuration Protocol», RFC 2131, 1997.</li>
+<li>P. Srisuresh y K. Egevang, «Traditional IP Network Address Translator», RFC 3022, 2001.</li>
+<li>MikroTik, documentación de RouterOS 7, secciones SNMP, DHCP Server e IP Firewall NAT. Consultada sobre la versión de imagen 7.24.5.</li>
+<li>Twilio, documentación del sandbox de WhatsApp (cuenta, alta del número, variables y ventana de conversación). En este trabajo no se llamó a la API.</li>
+<li>Containerlab, documentación de la topología y de los extremos con MAC (<code>type: veth</code>). Versión usada: 0.83.0.</li>
+<li>Plotly, Dash 2.18 y dash-cytoscape 1.0.2. PySNMP 7.1.35.</li>
+</ol>
+<h2 id="18-anexos">18. Anexos</h2>
+<p>El anexo A es el código del NMS que está en <code>nms/</code> (módulos de la aplicación, Dockerfile, compose, requisitos y el ejemplo de entorno). No se pegan bibliotecas de terceros ni el archivo <code>.env</code>. El anexo B son los fragmentos <code>.rsc</code> nuevos: SNMP, DHCP y NAT. Los <code>.rsc</code> completos que Containerlab importa viven en <code>configs/</code> y contienen, además, la VPN que ya existía; el test de fragmentos comprueba que estos bloques siguen dentro.</p>
+<p>El código se copia tal como está en el árbol el 2026-12-07, después del arreglo del extremo en forma de mapa y de la línea de registro del sondeo.</p>
+<h2 id="anexo-a-codigo-del-nms">Anexo A. Código del NMS</h2>
+<h3 id="modulos-imagen-y-compose">Módulos, imagen y compose</h3>
+<h4 id="nmsconfigpy"><code>nms/config.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Configuración del NMS leída del entorno.
+
+Los valores por defecto corresponden al laboratorio mpls-nos.
+python-dotenv carga ``nms/.env`` si existe, sin pisar variables ya definidas.
+Este módulo no imprime comunidades ni tokens.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+CARPETA_NMS = Path(__file__).resolve().parent
+CARPETA_REPO = CARPETA_NMS.parent
+
+
+def _texto(entorno: dict[str, str], clave: str, defecto: str) -&gt; str:
+    bruto = entorno.get(clave)
+    if bruto is None or str(bruto).strip() == &quot;&quot;:
+        return defecto
+    return str(bruto).strip()
+
+
+def _entero(entorno: dict[str, str], clave: str, defecto: int) -&gt; int:
+    bruto = entorno.get(clave)
+    if bruto is None or str(bruto).strip() == &quot;&quot;:
+        return defecto
+    return int(str(bruto).strip())
+
+
+def _decimal(entorno: dict[str, str], clave: str, defecto: float) -&gt; float:
+    bruto = entorno.get(clave)
+    if bruto is None or str(bruto).strip() == &quot;&quot;:
+        return defecto
+    return float(str(bruto).strip())
+
+
+def _ruta(valor: str) -&gt; Path:
+    ruta = Path(valor)
+    if not ruta.is_absolute():
+        ruta = (CARPETA_NMS / ruta).resolve()
+    return ruta
+
+
+@dataclass(frozen=True)
+class Configuracion:
+    intervalo: float
+    concurrencia: int
+    timeout_snmp: float
+    reintentos_snmp: int
+    muestras_incidente: int
+    puerto: int
+    host: str
+    comunidad_snmp: str
+    puerto_snmp: int
+    url_grafana: str
+    whatsapp_habilitado: bool
+    twilio_sid: str
+    twilio_token: str
+    twilio_desde: str
+    twilio_hacia: str
+    reintentos_aviso: int
+    cache_indices_segundos: float
+    ruta_topologia: Path
+    ruta_anotaciones: Path
+    ruta_despliegue: Path | None
+    ruta_sqlite: Path
+
+    def credenciales_completas(self) -&gt; bool:
+        return all((self.twilio_sid, self.twilio_token, self.twilio_desde, self.twilio_hacia))
+
+    def texto_publico(self) -&gt; str:
+        &quot;&quot;&quot;Resumen sin comunidad SNMP ni credenciales de Twilio.&quot;&quot;&quot;
+        aviso = &quot;si&quot; if self.whatsapp_habilitado else &quot;no&quot;
+        return (
+            f&quot;intervalo={self.intervalo}s concurrencia={self.concurrencia} &quot;
+            f&quot;host={self.host} puerto={self.puerto} whatsapp={aviso} &quot;
+            f&quot;grafana={self.url_grafana}&quot;
+        )
+
+    def __repr__(self) -&gt; str:
+        return f&quot;Configuracion({self.texto_publico()})&quot;
+
+
+def cargar_configuracion(entorno: dict[str, str] | None = None) -&gt; Configuracion:
+    if entorno is None:
+        load_dotenv(CARPETA_NMS / &quot;.env&quot;, override=False)
+        entorno = dict(os.environ)
+
+    despliegue = _texto(entorno, &quot;NMS_TOPOLOGY_DATA&quot;, &quot;&quot;)
+    whatsapp = _texto(entorno, &quot;WHATSAPP_ENABLED&quot;, &quot;false&quot;).lower() == &quot;true&quot;
+    return Configuracion(
+        intervalo=_decimal(entorno, &quot;NMS_INTERVALO&quot;, 5),
+        concurrencia=_entero(entorno, &quot;NMS_CONCURRENCIA&quot;, 8),
+        timeout_snmp=_decimal(entorno, &quot;NMS_SNMP_TIMEOUT&quot;, 2),
+        reintentos_snmp=_entero(entorno, &quot;NMS_SNMP_REINTENTOS&quot;, 1),
+        muestras_incidente=max(1, _entero(entorno, &quot;NMS_MUESTRAS_INCIDENTE&quot;, 3)),
+        puerto=_entero(entorno, &quot;NMS_PUERTO&quot;, 8050),
+        host=_texto(entorno, &quot;NMS_HOST&quot;, &quot;0.0.0.0&quot;),
+        comunidad_snmp=_texto(entorno, &quot;NMS_COMUNIDAD_SNMP&quot;, &quot;mpls-ro&quot;),
+        puerto_snmp=_entero(entorno, &quot;NMS_SNMP_PUERTO&quot;, 161),
+        url_grafana=_texto(entorno, &quot;NMS_GRAFANA_URL&quot;, &quot;http://127.0.0.1:3001&quot;),
+        whatsapp_habilitado=whatsapp,
+        twilio_sid=_texto(entorno, &quot;TWILIO_ACCOUNT_SID&quot;, &quot;&quot;),
+        twilio_token=_texto(entorno, &quot;TWILIO_AUTH_TOKEN&quot;, &quot;&quot;),
+        twilio_desde=_texto(entorno, &quot;TWILIO_WHATSAPP_FROM&quot;, &quot;&quot;),
+        twilio_hacia=_texto(entorno, &quot;TWILIO_WHATSAPP_TO&quot;, &quot;&quot;),
+        reintentos_aviso=max(1, _entero(entorno, &quot;NMS_NOTIFICACION_REINTENTOS&quot;, 2)),
+        cache_indices_segundos=_decimal(entorno, &quot;NMS_CACHE_INDICES&quot;, 60),
+        ruta_topologia=_ruta(_texto(entorno, &quot;NMS_TOPOLOGIA&quot;, str(CARPETA_REPO / &quot;mpls-nos.clab.yml&quot;))),
+        ruta_anotaciones=_ruta(
+            _texto(entorno, &quot;NMS_ANOTACIONES&quot;, str(CARPETA_REPO / &quot;mpls-nos.clab.yml.annotations.json&quot;))
+        ),
+        ruta_despliegue=_ruta(despliegue) if despliegue else None,
+        ruta_sqlite=_ruta(_texto(entorno, &quot;NMS_SQLITE&quot;, &quot;datos/nms.sqlite&quot;)),
+    )
+</code></pre>
+<h4 id="nmsinventorypy"><code>nms/inventory.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Inventario leído de mpls-nos.clab.yml.
+
+El YAML es la única fuente de nodos, enlaces, interfaces e IP de gestión.
+``topology-data.json`` solo distingue declarado de desplegado; sus enlaces
+no se copian. Rol, empresa y sede salen de una tabla por nombre de nodo
+porque las etiquetas de Containerlab no traen la empresa.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+
+@dataclass(frozen=True)
+class Ficha:
+    rol: str
+    empresa: str | None
+    sede: str | None
+    snmp: bool
+
+
+# Tabla pequeña. Un nodo que mañana aparezca en el YAML se parsea igual;
+# si no está aquí queda como desconocido y, si es CHR, con SNMP.
+CATALOGO: dict[str, Ficha] = {
+    &quot;pe1&quot;: Ficha(&quot;PE&quot;, &quot;ISP&quot;, None, True),
+    &quot;pe2&quot;: Ficha(&quot;PE&quot;, &quot;ISP&quot;, None, True),
+    &quot;p&quot;: Ficha(&quot;P&quot;, &quot;ISP&quot;, None, True),
+    &quot;p2&quot;: Ficha(&quot;P&quot;, &quot;ISP&quot;, None, True),
+    &quot;ce1&quot;: Ficha(&quot;CE&quot;, &quot;A&quot;, &quot;sucursal&quot;, True),
+    &quot;ce2&quot;: Ficha(&quot;CE&quot;, &quot;A&quot;, &quot;centro de datos&quot;, True),
+    &quot;ce-b1&quot;: Ficha(&quot;CE&quot;, &quot;B&quot;, &quot;sucursal&quot;, True),
+    &quot;ce-b2&quot;: Ficha(&quot;CE&quot;, &quot;B&quot;, &quot;centro de datos&quot;, True),
+    &quot;pc-a&quot;: Ficha(&quot;cliente&quot;, &quot;A&quot;, &quot;sucursal&quot;, False),
+    &quot;srv-a&quot;: Ficha(&quot;cliente&quot;, &quot;A&quot;, &quot;centro de datos&quot;, False),
+    &quot;pc-b&quot;: Ficha(&quot;cliente&quot;, &quot;B&quot;, &quot;sucursal&quot;, False),
+    &quot;srv-b&quot;: Ficha(&quot;cliente&quot;, &quot;B&quot;, &quot;centro de datos&quot;, False),
+    &quot;inet&quot;: Ficha(&quot;externo&quot;, None, None, False),
+}
+
+
+@dataclass(frozen=True)
+class Extremo:
+    nodo: str
+    interfaz: str
+
+
+@dataclass(frozen=True)
+class Nodo:
+    nombre: str
+    kind: str
+    imagen: str | None
+    direccion_gestion: str | None
+    rol: str
+    empresa: str | None
+    sede: str | None
+    admite_snmp: bool
+    desplegado: bool | None
+
+
+@dataclass(frozen=True)
+class Enlace:
+    identificador: str
+    extremo_a: Extremo
+    extremo_b: Extremo
+
+
+@dataclass(frozen=True)
+class Inventario:
+    nombre: str
+    nodos: dict[str, Nodo]
+    enlaces: list[Enlace]
+    solo_desplegados: tuple[str, ...]
+
+    def nodos_snmp(self) -&gt; list[Nodo]:
+        return [nodo for nodo in self.nodos.values() if nodo.admite_snmp]
+
+    def interfaces_de(self, nombre: str) -&gt; list[str]:
+        encontradas: list[str] = []
+        for enlace in self.enlaces:
+            for extremo in (enlace.extremo_a, enlace.extremo_b):
+                if extremo.nodo == nombre and extremo.interfaz not in encontradas:
+                    encontradas.append(extremo.interfaz)
+        return encontradas
+
+
+def identificador_enlace(extremo_a: Extremo, extremo_b: Extremo) -&gt; str:
+    par = sorted(((extremo_a.nodo, extremo_a.interfaz), (extremo_b.nodo, extremo_b.interfaz)))
+    return f&quot;{par[0][0]}:{par[0][1]}--{par[1][0]}:{par[1][1]}&quot;
+
+
+def _partir_extremo(valor: object) -&gt; Extremo:
+    &quot;&quot;&quot;Acepta ``nodo:interfaz`` o el mapa ``node``/``interface`` de Containerlab.
+
+    El YAML vivo usa el mapa cuando el enlace fija la MAC (``type: veth``).
+    &quot;&quot;&quot;
+    if isinstance(valor, dict):
+        nodo = str(valor.get(&quot;node&quot;) or &quot;&quot;).strip()
+        interfaz = str(valor.get(&quot;interface&quot;) or &quot;&quot;).strip()
+        if not nodo or not interfaz:
+            raise ValueError(f&quot;Extremo incompleto: {valor}&quot;)
+        return Extremo(nodo, interfaz)
+    texto = str(valor)
+    if &quot;:&quot; not in texto:
+        raise ValueError(f&quot;Extremo sin interfaz: {texto}&quot;)
+    nodo, interfaz = texto.split(&quot;:&quot;, 1)
+    nodo = nodo.strip()
+    interfaz = interfaz.strip()
+    if not nodo or not interfaz:
+        raise ValueError(f&quot;Extremo incompleto: {texto}&quot;)
+    return Extremo(nodo, interfaz)
+
+
+def _direccion(valor: object) -&gt; str | None:
+    if valor is None:
+        return None
+    texto = str(valor).strip()
+    if not texto:
+        return None
+    return texto.split(&quot;/&quot;, 1)[0]
+
+
+def _admite_snmp(nombre: str, kind: str, ficha: Ficha | None) -&gt; bool:
+    if ficha is not None:
+        return ficha.snmp
+    if kind == &quot;mikrotik_chr&quot;:
+        return True
+    return False
+
+
+def _nombres_desplegados(ruta: Path | None) -&gt; set[str] | None:
+    if ruta is None:
+        return None
+    datos = json.loads(ruta.read_text(encoding=&quot;utf-8&quot;))
+    nodos = datos.get(&quot;nodes&quot;) or {}
+    if isinstance(nodos, dict):
+        return set(nodos)
+    if isinstance(nodos, list):
+        return {str(item.get(&quot;name&quot;) or item.get(&quot;id&quot;)) for item in nodos if isinstance(item, dict)}
+    return set()
+
+
+def cargar_inventario(ruta_topologia: Path | str, ruta_despliegue: Path | str | None = None) -&gt; Inventario:
+    ruta = Path(ruta_topologia)
+    documento = yaml.safe_load(ruta.read_text(encoding=&quot;utf-8&quot;)) or {}
+    topologia = documento.get(&quot;topology&quot;) or {}
+    kinds = topologia.get(&quot;kinds&quot;) or {}
+    crudos = topologia.get(&quot;nodes&quot;) or {}
+    if not isinstance(crudos, dict):
+        raise ValueError(&quot;topology.nodes no es un mapa&quot;)
+
+    despliegue = _nombres_desplegados(Path(ruta_despliegue) if ruta_despliegue else None)
+    nodos: dict[str, Nodo] = {}
+    for nombre, spec in crudos.items():
+        spec = spec or {}
+        kind = str(spec.get(&quot;kind&quot;) or &quot;&quot;)
+        imagen = spec.get(&quot;image&quot;)
+        if not imagen and kind in kinds:
+            imagen = (kinds.get(kind) or {}).get(&quot;image&quot;)
+        ficha = CATALOGO.get(str(nombre))
+        if despliegue is None:
+            desplegado = None
+        else:
+            desplegado = str(nombre) in despliegue
+        nodos[str(nombre)] = Nodo(
+            nombre=str(nombre),
+            kind=kind,
+            imagen=str(imagen) if imagen else None,
+            direccion_gestion=_direccion(spec.get(&quot;mgmt-ipv4&quot;)),
+            rol=ficha.rol if ficha else &quot;desconocido&quot;,
+            empresa=ficha.empresa if ficha else None,
+            sede=ficha.sede if ficha else None,
+            admite_snmp=_admite_snmp(str(nombre), kind, ficha),
+            desplegado=desplegado,
+        )
+
+    enlaces: list[Enlace] = []
+    for crudo in topologia.get(&quot;links&quot;) or []:
+        extremos = (crudo or {}).get(&quot;endpoints&quot;)
+        if not isinstance(extremos, (list, tuple)) or len(extremos) != 2:
+            raise ValueError(f&quot;Enlace con extremos inesperados: {crudo!r}&quot;)
+        extremo_a = _partir_extremo(extremos[0])
+        extremo_b = _partir_extremo(extremos[1])
+        for extremo in (extremo_a, extremo_b):
+            if extremo.nodo not in nodos:
+                raise ValueError(f&quot;El enlace menciona el nodo desconocido {extremo.nodo}&quot;)
+        enlaces.append(
+            Enlace(
+                identificador=identificador_enlace(extremo_a, extremo_b),
+                extremo_a=extremo_a,
+                extremo_b=extremo_b,
+            )
+        )
+
+    solo = tuple(sorted(despliegue - set(nodos))) if despliegue is not None else ()
+    return Inventario(
+        nombre=str(documento.get(&quot;name&quot;) or ruta.stem),
+        nodos=nodos,
+        enlaces=enlaces,
+        solo_desplegados=solo,
+    )
+</code></pre>
+<h4 id="nmstopologypy"><code>nms/topology.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Posiciones fijas a partir de las anotaciones de TopoViewer.
+
+dash-cytoscape 1.0.2 embebe cytoscape.js 3. Su layout ``preset`` asigna
+``position()`` absoluta y se salta los padres; ``relativePosition()`` sí
+sumaría el centro del grupo. Con esta versión los hijos conservan la
+coordenada de la anotación. ``coordenada_relativa`` resta el centro del
+grupo para el caso en que el motor trate la posición del hijo como relativa.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from inventory import Inventario
+
+# Ver el comentario del módulo. No reorganizar: el layout no se vuelve a pedir.
+USA_POSICION_RELATIVA = False
+
+COLOR = {
+    &quot;UP&quot;: &quot;#3ddc97&quot;,
+    &quot;DOWN&quot;: &quot;#ff5c5c&quot;,
+    &quot;ADMIN_DOWN&quot;: &quot;#f08a3a&quot;,
+    &quot;DEGRADED&quot;: &quot;#f5c451&quot;,
+    &quot;UNKNOWN&quot;: &quot;#8b97a8&quot;,
+    &quot;UNREACHABLE&quot;: &quot;#8b97a8&quot;,
+    &quot;SIN_AGENTE&quot;: &quot;#6e7b8b&quot;,
+}
+FORMA = {
+    &quot;UP&quot;: &quot;ellipse&quot;,
+    &quot;DOWN&quot;: &quot;diamond&quot;,
+    &quot;ADMIN_DOWN&quot;: &quot;rectangle&quot;,
+    &quot;DEGRADED&quot;: &quot;triangle&quot;,
+    &quot;UNKNOWN&quot;: &quot;hexagon&quot;,
+    &quot;UNREACHABLE&quot;: &quot;octagon&quot;,
+}
+LINEA = {
+    &quot;UP&quot;: &quot;solid&quot;,
+    &quot;DOWN&quot;: &quot;dashed&quot;,
+    &quot;ADMIN_DOWN&quot;: &quot;dashed&quot;,
+    &quot;DEGRADED&quot;: &quot;dotted&quot;,
+    &quot;UNKNOWN&quot;: &quot;dotted&quot;,
+    &quot;UNREACHABLE&quot;: &quot;dotted&quot;,
+}
+MARCA = {
+    &quot;UP&quot;: &quot;operativo&quot;,
+    &quot;DOWN&quot;: &quot;caído&quot;,
+    &quot;ADMIN_DOWN&quot;: &quot;admin&quot;,
+    &quot;DEGRADED&quot;: &quot;degradado&quot;,
+    &quot;UNKNOWN&quot;: &quot;desconocido&quot;,
+    &quot;UNREACHABLE&quot;: &quot;inalcanzable&quot;,
+    &quot;SIN_AGENTE&quot;: &quot;sin agente&quot;,
+}
+ANCHO = {
+    &quot;UP&quot;: 2,
+    &quot;DOWN&quot;: 3,
+    &quot;ADMIN_DOWN&quot;: 4,
+    &quot;DEGRADED&quot;: 3,
+    &quot;UNKNOWN&quot;: 1.5,
+    &quot;UNREACHABLE&quot;: 2,
+}
+
+
+@dataclass(frozen=True)
+class Caja:
+    identificador: str
+    nombre: str
+    x: float
+    y: float
+    ancho: float
+    alto: float
+    borde: str
+    etiqueta: str
+
+
+@dataclass(frozen=True)
+class Punto:
+    x: float
+    y: float
+    grupo: str | None
+
+
+@dataclass(frozen=True)
+class Anotaciones:
+    nodos: dict[str, Punto]
+    grupos: dict[str, Caja]
+
+
+def cargar_anotaciones(ruta: Path | str | None) -&gt; Anotaciones:
+    if ruta is None or not Path(ruta).is_file():
+        return Anotaciones({}, {})
+    datos = json.loads(Path(ruta).read_text(encoding=&quot;utf-8&quot;))
+    grupos = {}
+    for grupo in datos.get(&quot;groupStyleAnnotations&quot;) or []:
+        posicion = grupo.get(&quot;position&quot;) or {}
+        grupos[grupo[&quot;id&quot;]] = Caja(
+            identificador=grupo[&quot;id&quot;],
+            nombre=str(grupo.get(&quot;name&quot;) or grupo[&quot;id&quot;]),
+            x=float(posicion.get(&quot;x&quot;, 0)),
+            y=float(posicion.get(&quot;y&quot;, 0)),
+            ancho=float(grupo.get(&quot;width&quot;) or 0),
+            alto=float(grupo.get(&quot;height&quot;) or 0),
+            borde=str(grupo.get(&quot;borderColor&quot;) or &quot;#3d4a5c&quot;),
+            etiqueta=str(grupo.get(&quot;labelColor&quot;) or &quot;#c5d0dc&quot;),
+        )
+    nodos = {}
+    for nodo in datos.get(&quot;nodeAnnotations&quot;) or []:
+        posicion = nodo.get(&quot;position&quot;) or {}
+        nodos[nodo[&quot;id&quot;]] = Punto(
+            x=float(posicion.get(&quot;x&quot;, 0)),
+            y=float(posicion.get(&quot;y&quot;, 0)),
+            grupo=nodo.get(&quot;groupId&quot;),
+        )
+    return Anotaciones(nodos, grupos)
+
+
+def centro_grupo(caja: Caja) -&gt; tuple[float, float]:
+    if caja.ancho and caja.alto:
+        return caja.x + caja.ancho / 2, caja.y + caja.alto / 2
+    return caja.x, caja.y
+
+
+def coordenada_relativa(x: float, y: float, caja: Caja) -&gt; tuple[float, float]:
+    cx, cy = centro_grupo(caja)
+    return x - cx, y - cy
+
+
+def _posicion(nombre: str, anotaciones: Anotaciones, reserva: tuple[float, float]) -&gt; tuple[float, float, str | None]:
+    punto = anotaciones.nodos.get(nombre)
+    if punto is None:
+        return reserva[0], reserva[1], None
+    if punto.grupo and USA_POSICION_RELATIVA and punto.grupo in anotaciones.grupos:
+        relativo = coordenada_relativa(punto.x, punto.y, anotaciones.grupos[punto.grupo])
+        return relativo[0], relativo[1], punto.grupo
+    return punto.x, punto.y, punto.grupo
+
+
+def construir_elementos(inventario: Inventario, anotaciones: Anotaciones) -&gt; tuple[list[dict], str]:
+    grupos_usados: dict[str, Caja] = {}
+    posiciones: dict[str, tuple[float, float, str | None]] = {}
+    huerfanos = 0
+    for nombre in inventario.nodos:
+        punto = anotaciones.nodos.get(nombre)
+        if punto is None:
+            reserva = (80.0, 780.0 + huerfanos * 70)
+            huerfanos += 1
+        else:
+            reserva = (punto.x, punto.y)
+        x, y, grupo = _posicion(nombre, anotaciones, reserva)
+        posiciones[nombre] = (x, y, grupo)
+        if grupo and grupo in anotaciones.grupos:
+            grupos_usados[grupo] = anotaciones.grupos[grupo]
+        elif grupo:
+            grupos_usados.setdefault(
+                grupo,
+                Caja(grupo, grupo, 0, 0, 0, 0, &quot;#3d4a5c&quot;, &quot;#c5d0dc&quot;),
+            )
+
+    elementos: list[dict] = []
+    for grupo in grupos_usados.values():
+        cx, cy = centro_grupo(grupo)
+        elementos.append(
+            {
+                &quot;data&quot;: {
+                    &quot;id&quot;: grupo.identificador,
+                    &quot;label&quot;: grupo.nombre,
+                    &quot;rol&quot;: &quot;grupo&quot;,
+                },
+                &quot;position&quot;: {&quot;x&quot;: cx, &quot;y&quot;: cy},
+                &quot;classes&quot;: &quot;grupo&quot;,
+                &quot;selectable&quot;: True,
+            }
+        )
+    for nombre, nodo in inventario.nodos.items():
+        x, y, grupo = posiciones[nombre]
+        datos = {
+            &quot;id&quot;: nombre,
+            &quot;label&quot;: _etiqueta_nodo(nodo),
+            &quot;rol&quot;: nodo.rol,
+            &quot;admite_snmp&quot;: &quot;si&quot; if nodo.admite_snmp else &quot;no&quot;,
+        }
+        if grupo:
+            datos[&quot;parent&quot;] = grupo
+        elementos.append(
+            {
+                &quot;data&quot;: datos,
+                &quot;position&quot;: {&quot;x&quot;: x, &quot;y&quot;: y},
+                &quot;classes&quot;: f&quot;rol-{nodo.rol.lower()}&quot;,
+            }
+        )
+    for enlace in inventario.enlaces:
+        elementos.append(
+            {
+                &quot;data&quot;: {
+                    &quot;id&quot;: enlace.identificador,
+                    &quot;source&quot;: enlace.extremo_a.nodo,
+                    &quot;target&quot;: enlace.extremo_b.nodo,
+                    &quot;label&quot;: f&quot;{enlace.extremo_a.interfaz} — {enlace.extremo_b.interfaz}&quot;,
+                    &quot;puerto_a&quot;: enlace.extremo_a.interfaz,
+                    &quot;puerto_b&quot;: enlace.extremo_b.interfaz,
+                }
+            }
+        )
+    firma = json.dumps(
+        [
+            [elemento[&quot;data&quot;][&quot;id&quot;], elemento.get(&quot;position&quot;), elemento[&quot;data&quot;].get(&quot;parent&quot;)]
+            for elemento in elementos
+        ],
+        sort_keys=True,
+    )
+    return elementos, firma
+
+
+def _etiqueta_nodo(nodo) -&gt; str:
+    partes = [nodo.nombre, nodo.rol]
+    if nodo.empresa:
+        partes.append(nodo.empresa)
+    if not nodo.admite_snmp:
+        partes.append(&quot;sin SNMP&quot;)
+    return &quot;\n&quot;.join(partes)
+
+
+def construir_hoja(inventario: Inventario, anotaciones: Anotaciones, enlaces_por_id: dict, nodos_estado: dict) -&gt; list[dict]:
+    hoja: list[dict] = [
+        {
+            &quot;selector&quot;: &quot;node&quot;,
+            &quot;style&quot;: {
+                &quot;label&quot;: &quot;data(label)&quot;,
+                &quot;color&quot;: &quot;#e8edf4&quot;,
+                &quot;text-outline-width&quot;: 2,
+                &quot;text-outline-color&quot;: &quot;#0e1218&quot;,
+                &quot;font-size&quot;: 11,
+                &quot;text-wrap&quot;: &quot;wrap&quot;,
+                &quot;text-max-width&quot;: 96,
+                &quot;background-color&quot;: &quot;#5c6778&quot;,
+                &quot;width&quot;: 42,
+                &quot;height&quot;: 42,
+            },
+        },
+        {
+            &quot;selector&quot;: &quot;node[admite_snmp = 'no']&quot;,
+            &quot;style&quot;: {&quot;shape&quot;: &quot;round-rectangle&quot;, &quot;background-color&quot;: &quot;#5c6778&quot;, &quot;width&quot;: 54, &quot;height&quot;: 36},
+        },
+        {
+            &quot;selector&quot;: &quot;:parent&quot;,
+            &quot;style&quot;: {
+                &quot;shape&quot;: &quot;round-rectangle&quot;,
+                &quot;background-opacity&quot;: 0.08,
+                &quot;border-width&quot;: 1,
+                &quot;padding&quot;: 18,
+                &quot;text-valign&quot;: &quot;top&quot;,
+                &quot;text-halign&quot;: &quot;center&quot;,
+                &quot;font-size&quot;: 12,
+                &quot;text-margin-y&quot;: -2,
+            },
+        },
+        {
+            &quot;selector&quot;: &quot;edge&quot;,
+            &quot;style&quot;: {
+                &quot;curve-style&quot;: &quot;bezier&quot;,
+                &quot;width&quot;: 2,
+                &quot;line-color&quot;: &quot;#8b97a8&quot;,
+                &quot;label&quot;: &quot;data(label)&quot;,
+                &quot;font-size&quot;: 9,
+                &quot;color&quot;: &quot;#d5dbe6&quot;,
+                &quot;text-background-color&quot;: &quot;#0e1218&quot;,
+                &quot;text-background-opacity&quot;: 0.9,
+                &quot;text-background-padding&quot;: 2,
+                &quot;text-rotation&quot;: &quot;autorotate&quot;,
+            },
+        },
+        {
+            &quot;selector&quot;: &quot;:selected&quot;,
+            &quot;style&quot;: {&quot;border-width&quot;: 3, &quot;border-color&quot;: &quot;#d6e4ff&quot;, &quot;line-color&quot;: &quot;#d6e4ff&quot;},
+        },
+    ]
+    for grupo in anotaciones.grupos.values():
+        hoja.append(
+            {
+                &quot;selector&quot;: f&quot;node[id = '{grupo.identificador}']&quot;,
+                &quot;style&quot;: {
+                    &quot;background-color&quot;: grupo.borde,
+                    &quot;border-color&quot;: grupo.borde,
+                    &quot;color&quot;: grupo.etiqueta,
+                },
+            }
+        )
+    for nombre, nodo in inventario.nodos.items():
+        if not nodo.admite_snmp:
+            continue
+        estado = nodos_estado.get(nombre, &quot;UNKNOWN&quot;)
+        hoja.append(
+            {
+                &quot;selector&quot;: f&quot;node[id = '{nombre}']&quot;,
+                &quot;style&quot;: {
+                    &quot;background-color&quot;: COLOR.get(estado, COLOR[&quot;UNKNOWN&quot;]),
+                    &quot;shape&quot;: FORMA.get(estado, &quot;hexagon&quot;),
+                    &quot;label&quot;: f&quot;{_etiqueta_nodo(nodo)}\n{MARCA.get(estado, estado)}&quot;,
+                },
+            }
+        )
+    for enlace in inventario.enlaces:
+        observado = enlaces_por_id.get(enlace.identificador)
+        estado = observado.estado if observado else &quot;UNKNOWN&quot;
+        texto = f&quot;{enlace.extremo_a.interfaz} — {enlace.extremo_b.interfaz} · {MARCA.get(estado, estado)}&quot;
+        hoja.append(
+            {
+                &quot;selector&quot;: f&quot;edge[id = '{enlace.identificador}']&quot;,
+                &quot;style&quot;: {
+                    &quot;line-color&quot;: COLOR.get(estado, COLOR[&quot;UNKNOWN&quot;]),
+                    &quot;line-style&quot;: LINEA.get(estado, &quot;dotted&quot;),
+                    &quot;width&quot;: ANCHO.get(estado, 2),
+                    &quot;label&quot;: texto,
+                },
+            }
+        )
+    return hoja
+</code></pre>
+<h4 id="nmssnmp_managerpy"><code>nms/snmp_manager.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Consulta SNMPv2c con la API v3arch de PySNMP 7.
+
+Los OID van numéricos. Si ifHCInOctets/ifHCOutOctets no existen, se usan los
+contadores de 32 bits y la muestra queda marcada. Un contador que retrocede
+o un sysUpTime que baja anulan la tasa de ese intervalo: no se publica una
+velocidad negativa ni se compensa el desbordamiento.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import threading
+import time
+from dataclasses import dataclass, field
+
+from pysnmp.hlapi.v3arch.asyncio import (
+    CommunityData,
+    ContextData,
+    EndOfMibView,
+    NoSuchInstance,
+    NoSuchObject,
+    ObjectIdentity,
+    ObjectType,
+    SnmpEngine,
+    UdpTransportTarget,
+    get_cmd,
+    walk_cmd,
+)
+
+OID_SYS_DESCR = &quot;1.3.6.1.2.1.1.1.0&quot;
+OID_SYS_UPTIME = &quot;1.3.6.1.2.1.1.3.0&quot;
+OID_SYS_NAME = &quot;1.3.6.1.2.1.1.5.0&quot;
+OID_IF_DESCR = &quot;1.3.6.1.2.1.2.2.1.2&quot;
+OID_IF_ADMIN = &quot;1.3.6.1.2.1.2.2.1.7&quot;
+OID_IF_OPER = &quot;1.3.6.1.2.1.2.2.1.8&quot;
+OID_IF_IN_OCTETS = &quot;1.3.6.1.2.1.2.2.1.10&quot;
+OID_IF_IN_ERRORS = &quot;1.3.6.1.2.1.2.2.1.14&quot;
+OID_IF_OUT_OCTETS = &quot;1.3.6.1.2.1.2.2.1.16&quot;
+OID_IF_OUT_ERRORS = &quot;1.3.6.1.2.1.2.2.1.20&quot;
+OID_IF_NAME = &quot;1.3.6.1.2.1.31.1.1.1.1&quot;
+OID_IF_HC_IN = &quot;1.3.6.1.2.1.31.1.1.1.6&quot;
+OID_IF_HC_OUT = &quot;1.3.6.1.2.1.31.1.1.1.10&quot;
+
+REGISTRO = logging.getLogger(&quot;nms.snmp&quot;)
+AUSENTES = (NoSuchObject, NoSuchInstance, EndOfMibView)
+ENTEROS = {&quot;Integer&quot;, &quot;Integer32&quot;, &quot;Counter32&quot;, &quot;Counter64&quot;, &quot;Gauge32&quot;, &quot;TimeTicks&quot;, &quot;Unsigned32&quot;}
+TEXTOS = {&quot;OctetString&quot;, &quot;DisplayString&quot;, &quot;IpAddress&quot;}
+
+
+class ErrorAgente(RuntimeError):
+    &quot;&quot;&quot;El agente no contestó o rechazó la PDU.&quot;&quot;&quot;
+
+
+@dataclass
+class LecturaContador:
+    octetos_rx: int | None
+    octetos_tx: int | None
+    sys_uptime: int | None
+    instante: float
+
+
+@dataclass(frozen=True)
+class Tasa:
+    rx_bps: float | None
+    tx_bps: float | None
+    discontinuidad: bool
+
+
+@dataclass
+class MuestraInterfaz:
+    indice: int
+    nombre: str
+    descripcion: str
+    admin: int | None
+    oper: int | None
+    octetos_rx: int | None
+    octetos_tx: int | None
+    errores_rx: int | None
+    errores_tx: int | None
+    ancho_contador: int
+    tasa_rx_bps: float | None = None
+    tasa_tx_bps: float | None = None
+    discontinuidad: bool = False
+    estado: str = &quot;UNKNOWN&quot;
+
+
+@dataclass
+class MuestraNodo:
+    nombre: str
+    direccion: str | None
+    alcanzable: bool
+    error: str | None
+    sys_name: str | None
+    sys_descr: str | None
+    sys_uptime: int | None
+    instante: float
+    marca_tiempo: str
+    interfaces: dict[str, MuestraInterfaz] = field(default_factory=dict)
+    ancho_contador: int = 64
+
+
+def calcular_tasa(anterior: LecturaContador, actual: LecturaContador) -&gt; Tasa:
+    &quot;&quot;&quot;Tasa por delta de octetos y de tiempo. None si no hay intervalo usable.&quot;&quot;&quot;
+    if (
+        actual.sys_uptime is not None
+        and anterior.sys_uptime is not None
+        and actual.sys_uptime &lt; anterior.sys_uptime
+    ):
+        return Tasa(None, None, True)
+    delta_t = actual.instante - anterior.instante
+    if delta_t &lt;= 0:
+        return Tasa(None, None, False)
+
+    def una(antes: int | None, ahora: int | None) -&gt; tuple[float | None, bool]:
+        if antes is None or ahora is None:
+            return None, False
+        if ahora &lt; antes:
+            return None, True
+        return (ahora - antes) * 8 / delta_t, False
+
+    rx, corta_rx = una(anterior.octetos_rx, actual.octetos_rx)
+    tx, corta_tx = una(anterior.octetos_tx, actual.octetos_tx)
+    if corta_rx or corta_tx:
+        return Tasa(None, None, True)
+    return Tasa(rx, tx, False)
+
+
+def muestra_inalcanzable(nombre: str, direccion: str | None, error: str, marca: str) -&gt; MuestraNodo:
+    return MuestraNodo(
+        nombre=nombre,
+        direccion=direccion,
+        alcanzable=False,
+        error=error,
+        sys_name=None,
+        sys_descr=None,
+        sys_uptime=None,
+        instante=time.monotonic(),
+        marca_tiempo=marca,
+        interfaces={},
+        ancho_contador=64,
+    )
+
+
+def _sufijo(oid: str, prefijo: str) -&gt; str | None:
+    oid = oid.strip(&quot;.&quot;)
+    prefijo = prefijo.strip(&quot;.&quot;)
+    if oid.startswith(prefijo + &quot;.&quot;):
+        return oid[len(prefijo) + 1 :]
+    return None
+
+
+def _indice(oid: str, prefijo: str) -&gt; int | None:
+    sufijo = _sufijo(oid, prefijo)
+    if sufijo and sufijo.isdigit():
+        return int(sufijo)
+    return None
+
+
+def _bloques(oids: list[str], tamano: int):
+    for inicio in range(0, len(oids), tamano):
+        yield oids[inicio : inicio + tamano]
+
+
+def _normalizar(valor):
+    if valor is None or isinstance(valor, AUSENTES):
+        return None
+    nombre = type(valor).__name__
+    if nombre in {&quot;NoSuchObject&quot;, &quot;NoSuchInstance&quot;, &quot;EndOfMibView&quot;, &quot;Null&quot;}:
+        return None
+    if nombre in ENTEROS:
+        return int(valor)
+    if nombre in TEXTOS or hasattr(valor, &quot;asOctets&quot;):
+        if nombre in ENTEROS:
+            return int(valor)
+        bruto = valor.asOctets() if hasattr(valor, &quot;asOctets&quot;) else bytes(valor)
+        if isinstance(bruto, bytes):
+            return bruto.decode(&quot;utf-8&quot;, &quot;replace&quot;)
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return str(valor)
+
+
+def _texto_oid(identidad) -&gt; str:
+    if hasattr(identidad, &quot;get_oid&quot;):
+        return &quot;.&quot;.join(str(parte) for parte in identidad.get_oid())
+    return str(identidad).strip(&quot;.&quot;)
+
+
+class TransportePySnmp:
+    &quot;&quot;&quot;Una consulta síncrona por hilo, con su propio bucle asyncio y motor SNMP.&quot;&quot;&quot;
+
+    def consultar(
+        self,
+        direccion: str,
+        puerto: int,
+        comunidad: str,
+        timeout: float,
+        reintentos: int,
+        oids: list[str],
+        prefijos: list[str],
+    ) -&gt; dict[str, object]:
+        try:
+            return asyncio.run(
+                self._consultar(direccion, puerto, comunidad, timeout, reintentos, oids, prefijos)
+            )
+        except ErrorAgente:
+            raise
+        except Exception as exc:
+            raise ErrorAgente(self._mensaje(exc, comunidad)) from exc
+
+    async def _consultar(
+        self,
+        direccion: str,
+        puerto: int,
+        comunidad: str,
+        timeout: float,
+        reintentos: int,
+        oids: list[str],
+        prefijos: list[str],
+    ) -&gt; dict[str, object]:
+        motor = SnmpEngine()
+        try:
+            transporte = await UdpTransportTarget.create(
+                (direccion, int(puerto)),
+                timeout=float(timeout),
+                retries=int(reintentos),
+            )
+            auth = CommunityData(comunidad, mpModel=1)
+            contexto = ContextData()
+            resultado: dict[str, object] = {}
+            for bloque in _bloques(oids, 12):
+                error_indication, error_status, _error_index, var_binds = await get_cmd(
+                    motor,
+                    auth,
+                    transporte,
+                    contexto,
+                    *[ObjectType(ObjectIdentity(oid)) for oid in bloque],
+                    lookupMib=False,
+                )
+                self._exigir(error_indication, error_status, comunidad)
+                for var_bind in var_binds:
+                    resultado[_texto_oid(var_bind[0])] = _normalizar(var_bind[1])
+            for prefijo in prefijos:
+                async for error_indication, error_status, _error_index, var_binds in walk_cmd(
+                    motor,
+                    auth,
+                    transporte,
+                    contexto,
+                    ObjectType(ObjectIdentity(prefijo)),
+                    lexicographicMode=False,
+                    lookupMib=False,
+                ):
+                    self._exigir(error_indication, error_status, comunidad)
+                    for var_bind in var_binds:
+                        resultado[_texto_oid(var_bind[0])] = _normalizar(var_bind[1])
+            return resultado
+        finally:
+            try:
+                motor.close_dispatcher()
+            except Exception:
+                pass
+
+    def _exigir(self, error_indication, error_status, comunidad: str) -&gt; None:
+        if error_indication:
+            raise ErrorAgente(self._mensaje(error_indication, comunidad))
+        if error_status:
+            raise ErrorAgente(self._mensaje(error_status, comunidad))
+
+    @staticmethod
+    def _mensaje(error, comunidad: str) -&gt; str:
+        texto = str(error)
+        if comunidad:
+            texto = texto.replace(comunidad, &quot;***&quot;)
+        return texto
+
+
+@dataclass
+class _CacheIndices:
+    mapa: dict[str, int]
+    momento: float
+
+
+class GestorSnmp:
+    def __init__(
+        self,
+        comunidad: str,
+        puerto: int = 161,
+        timeout: float = 2,
+        reintentos: int = 1,
+        cache_segundos: float = 60,
+        transporte=None,
+    ) -&gt; None:
+        self.comunidad = comunidad
+        self.puerto = puerto
+        self.timeout = timeout
+        self.reintentos = reintentos
+        self.cache_segundos = cache_segundos
+        self.transporte = transporte or TransportePySnmp()
+        self._candado = threading.Lock()
+        self._cache: dict[str, _CacheIndices] = {}
+        self._ultimo_bueno: dict[str, MuestraNodo] = {}
+
+    def consultar(self, nodo, interfaces_esperadas: list[str] | None = None, marca: str = &quot;&quot;) -&gt; MuestraNodo:
+        from database import ahora_iso
+
+        marca = marca or ahora_iso()
+        if not nodo.direccion_gestion:
+            return muestra_inalcanzable(nodo.nombre, None, &quot;sin dirección de gestión&quot;, marca)
+        try:
+            escalares = self._pedir(nodo.direccion_gestion, [OID_SYS_DESCR, OID_SYS_UPTIME, OID_SYS_NAME], [])
+            indices = self._indices(nodo, interfaces_esperadas or [])
+            datos, ancho = self._contadores(nodo.direccion_gestion, list(indices.values()))
+        except ErrorAgente as exc:
+            REGISTRO.warning(&quot;SNMP sin respuesta de %s: %s&quot;, nodo.nombre, exc)
+            return muestra_inalcanzable(nodo.nombre, nodo.direccion_gestion, str(exc), marca)
+
+        interfaces: dict[str, MuestraInterfaz] = {}
+        algun_32 = ancho == 32
+        for nombre, indice in indices.items():
+            hc_rx = _entero(datos.get(f&quot;{OID_IF_HC_IN}.{indice}&quot;))
+            hc_tx = _entero(datos.get(f&quot;{OID_IF_HC_OUT}.{indice}&quot;))
+            c32_rx = _entero(datos.get(f&quot;{OID_IF_IN_OCTETS}.{indice}&quot;))
+            c32_tx = _entero(datos.get(f&quot;{OID_IF_OUT_OCTETS}.{indice}&quot;))
+            if hc_rx is None and hc_tx is None:
+                octetos_rx, octetos_tx, ancho_if = c32_rx, c32_tx, 32
+                algun_32 = True
+            else:
+                octetos_rx, octetos_tx, ancho_if = hc_rx, hc_tx, 64
+            interfaces[nombre] = MuestraInterfaz(
+                indice=indice,
+                nombre=nombre,
+                descripcion=str(datos.get(f&quot;{OID_IF_DESCR}.{indice}&quot;) or nombre),
+                admin=_entero(datos.get(f&quot;{OID_IF_ADMIN}.{indice}&quot;)),
+                oper=_entero(datos.get(f&quot;{OID_IF_OPER}.{indice}&quot;)),
+                octetos_rx=octetos_rx,
+                octetos_tx=octetos_tx,
+                errores_rx=_entero(datos.get(f&quot;{OID_IF_IN_ERRORS}.{indice}&quot;)),
+                errores_tx=_entero(datos.get(f&quot;{OID_IF_OUT_ERRORS}.{indice}&quot;)),
+                ancho_contador=ancho_if,
+            )
+        sys_uptime = _entero(escalares.get(OID_SYS_UPTIME))
+        sys_name = escalares.get(OID_SYS_NAME)
+        sys_descr = escalares.get(OID_SYS_DESCR)
+        muestra = MuestraNodo(
+            nombre=nodo.nombre,
+            direccion=nodo.direccion_gestion,
+            alcanzable=True,
+            error=None,
+            sys_name=str(sys_name) if isinstance(sys_name, str) else None,
+            sys_descr=str(sys_descr)[:240] if isinstance(sys_descr, str) else None,
+            sys_uptime=sys_uptime,
+            instante=time.monotonic(),
+            marca_tiempo=marca,
+            interfaces=interfaces,
+            ancho_contador=32 if algun_32 else 64,
+        )
+        self._aplicar_tasas(muestra)
+        return muestra
+
+    def _aplicar_tasas(self, muestra: MuestraNodo) -&gt; None:
+        with self._candado:
+            previo = self._ultimo_bueno.get(muestra.nombre)
+            self._ultimo_bueno[muestra.nombre] = muestra
+        if previo is None:
+            return
+        for nombre, iface in muestra.interfaces.items():
+            anterior = previo.interfaces.get(nombre)
+            if anterior is None:
+                continue
+            tasa = calcular_tasa(
+                LecturaContador(anterior.octetos_rx, anterior.octetos_tx, previo.sys_uptime, previo.instante),
+                LecturaContador(iface.octetos_rx, iface.octetos_tx, muestra.sys_uptime, muestra.instante),
+            )
+            iface.tasa_rx_bps = tasa.rx_bps
+            iface.tasa_tx_bps = tasa.tx_bps
+            iface.discontinuidad = tasa.discontinuidad
+
+    def _indices(self, nodo, esperadas: list[str]) -&gt; dict[str, int]:
+        with self._candado:
+            cache = self._cache.get(nodo.direccion_gestion)
+            fresco = cache is not None and (time.monotonic() - cache.momento) &lt; self.cache_segundos
+            mapa = dict(cache.mapa) if fresco else None
+        if mapa is not None and _cubre(mapa, esperadas):
+            return mapa
+        datos = self._pedir(nodo.direccion_gestion, [], [OID_IF_NAME, OID_IF_DESCR])
+        por_nombre: dict[int, str] = {}
+        por_descr: dict[int, str] = {}
+        for oid, valor in datos.items():
+            if not isinstance(valor, str) or not valor.strip():
+                continue
+            indice_nombre = _indice(oid, OID_IF_NAME)
+            indice_descr = _indice(oid, OID_IF_DESCR)
+            if indice_nombre is not None:
+                por_nombre[indice_nombre] = valor.strip()
+            elif indice_descr is not None:
+                por_descr[indice_descr] = valor.strip()
+        mapa = {}
+        for indice, nombre in por_nombre.items():
+            mapa.setdefault(nombre, indice)
+        for indice, nombre in por_descr.items():
+            mapa.setdefault(nombre, indice)
+        for nombre, indice in list(mapa.items()):
+            mapa.setdefault(nombre.lower(), indice)
+        if mapa:
+            with self._candado:
+                self._cache[nodo.direccion_gestion] = _CacheIndices(dict(mapa), time.monotonic())
+        return mapa
+
+    def _contadores(self, direccion: str, indices: list[int]) -&gt; tuple[dict, int]:
+        if not indices:
+            return {}, 64
+        oids64 = []
+        for indice in indices:
+            oids64.extend(
+                [
+                    f&quot;{OID_IF_ADMIN}.{indice}&quot;,
+                    f&quot;{OID_IF_OPER}.{indice}&quot;,
+                    f&quot;{OID_IF_IN_ERRORS}.{indice}&quot;,
+                    f&quot;{OID_IF_OUT_ERRORS}.{indice}&quot;,
+                    f&quot;{OID_IF_HC_IN}.{indice}&quot;,
+                    f&quot;{OID_IF_HC_OUT}.{indice}&quot;,
+                    f&quot;{OID_IF_DESCR}.{indice}&quot;,
+                ]
+            )
+        try:
+            datos = self._pedir(direccion, oids64, [])
+        except ErrorAgente:
+            return self._pedir(direccion, _oids_32(indices), []), 32
+        if _sin_contadores_64(datos, indices):
+            datos32 = self._pedir(direccion, _oids_32(indices), [])
+            datos.update(datos32)
+            return datos, 32
+        faltan = [
+            indice
+            for indice in indices
+            if datos.get(f&quot;{OID_IF_HC_IN}.{indice}&quot;) is None and datos.get(f&quot;{OID_IF_HC_OUT}.{indice}&quot;) is None
+        ]
+        if faltan:
+            datos.update(self._pedir(direccion, _oids_octetos_32(faltan), []))
+        return datos, 64
+
+    def _pedir(self, direccion: str, oids: list[str], prefijos: list[str]) -&gt; dict:
+        if not oids and not prefijos:
+            return {}
+        return self.transporte.consultar(
+            direccion,
+            self.puerto,
+            self.comunidad,
+            self.timeout,
+            self.reintentos,
+            oids,
+            prefijos,
+        )
+
+
+def _oids_32(indices: list[int]) -&gt; list[str]:
+    oids = []
+    for indice in indices:
+        oids.extend(
+            [
+                f&quot;{OID_IF_ADMIN}.{indice}&quot;,
+                f&quot;{OID_IF_OPER}.{indice}&quot;,
+                f&quot;{OID_IF_IN_ERRORS}.{indice}&quot;,
+                f&quot;{OID_IF_OUT_ERRORS}.{indice}&quot;,
+                f&quot;{OID_IF_IN_OCTETS}.{indice}&quot;,
+                f&quot;{OID_IF_OUT_OCTETS}.{indice}&quot;,
+                f&quot;{OID_IF_DESCR}.{indice}&quot;,
+            ]
+        )
+    return oids
+
+
+def _oids_octetos_32(indices: list[int]) -&gt; list[str]:
+    oids = []
+    for indice in indices:
+        oids.extend([f&quot;{OID_IF_IN_OCTETS}.{indice}&quot;, f&quot;{OID_IF_OUT_OCTETS}.{indice}&quot;])
+    return oids
+
+
+def _sin_contadores_64(datos: dict, indices: list[int]) -&gt; bool:
+    return all(
+        datos.get(f&quot;{OID_IF_HC_IN}.{indice}&quot;) is None and datos.get(f&quot;{OID_IF_HC_OUT}.{indice}&quot;) is None
+        for indice in indices
+    )
+
+
+def _entero(valor) -&gt; int | None:
+    if isinstance(valor, bool) or valor is None:
+        return None
+    if isinstance(valor, int):
+        return valor
+    if isinstance(valor, str) and valor.isdigit():
+        return int(valor)
+    return None
+
+
+def _cubre(mapa: dict[str, int], esperadas: list[str]) -&gt; bool:
+    for nombre in esperadas:
+        if nombre not in mapa and nombre.lower() not in mapa:
+            return False
+    return True
+</code></pre>
+<h4 id="nmspollerpy"><code>nms/poller.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Sondeo en un hilo, independiente del navegador.
+
+Dash solo lee la instantánea publicada. El sondeo no vive en un callback.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+import weakref
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures.thread import _threads_queues, _worker
+from dataclasses import dataclass
+
+from incident_manager import GestorIncidentes, nodos_desde_muestras
+from inventory import Inventario
+from link_monitor import EnlaceObservado, clasificar_interfaz, evaluar
+from snmp_manager import GestorSnmp, MuestraNodo, muestra_inalcanzable
+
+REGISTRO = logging.getLogger(&quot;nms.sondeo&quot;)
+
+
+class _GrupoDaemon(ThreadPoolExecutor):
+    &quot;&quot;&quot;Los hilos del pool son daemon: si no, pytest y el apagado se quedan esperando.&quot;&quot;&quot;
+
+    def _adjust_thread_count(self):
+        if self._idle_semaphore.acquire(timeout=0):
+            return
+
+        def despertar(_, q=self._work_queue):
+            q.put(None)
+
+        if len(self._threads) &lt; self._max_workers:
+            hilo = threading.Thread(
+                name=&quot;%s_%d&quot; % (self._thread_name_prefix or self, len(self._threads)),
+                target=_worker,
+                args=(weakref.ref(self, despertar), self._work_queue, self._initializer, self._initargs),
+            )
+            hilo.daemon = True
+            hilo.start()
+            self._threads.add(hilo)
+            _threads_queues[hilo] = self._work_queue
+
+
+@dataclass
+class Instantanea:
+    marca_tiempo: str
+    nodos: dict[str, MuestraNodo]
+    enlaces: dict[str, EnlaceObservado]
+    general: str = &quot;sin datos&quot;
+
+
+def _general(inventario: Inventario, nodos: dict[str, MuestraNodo], enlaces: list[EnlaceObservado], hay_muestras: bool) -&gt; str:
+    if not hay_muestras:
+        return &quot;sin datos&quot;
+    caida = any(enlace.vigilado and enlace.estado == &quot;DOWN&quot; for enlace in enlaces)
+    inalcanzable = any(muestra.alcanzable is False for muestra in nodos.values())
+    if caida or inalcanzable:
+        return &quot;falla&quot;
+    degradado = any(
+        enlace.vigilado and enlace.estado in {&quot;ADMIN_DOWN&quot;, &quot;DEGRADED&quot;, &quot;UNKNOWN&quot;, &quot;UNREACHABLE&quot;}
+        for enlace in enlaces
+    )
+    if degradado:
+        return &quot;degradado&quot;
+    return &quot;operativo&quot;
+
+
+class Sondeador:
+    def __init__(self, inventario: Inventario, snmp: GestorSnmp, incidentes: GestorIncidentes, intervalo: float, concurrencia: int) -&gt; None:
+        self.inventario = inventario
+        self._snmp = snmp
+        self._incidentes = incidentes
+        self.intervalo = intervalo
+        self._grupo = _GrupoDaemon(max_workers=max(1, concurrencia), thread_name_prefix=&quot;snmp&quot;)
+        self._parar = threading.Event()
+        self._candado = threading.Lock()
+        self._hilo: threading.Thread | None = None
+        self._cambio: dict[str, str] = {}
+        self._estado_previo: dict[str, str] = {}
+        self._actual = self._publicar({}, &quot;&quot;, hay_muestras=False)
+
+    def iniciar(self) -&gt; None:
+        if self._hilo and self._hilo.is_alive():
+            return
+        self._hilo = threading.Thread(target=self._bucle, name=&quot;sondeo-nms&quot;, daemon=True)
+        self._hilo.start()
+
+    def detener(self) -&gt; None:
+        self._parar.set()
+        self._grupo.shutdown(wait=False, cancel_futures=True)
+
+    def instantanea(self) -&gt; Instantanea:
+        with self._candado:
+            return self._actual
+
+    def ejecutar_ciclo(self) -&gt; Instantanea:
+        from database import ahora_iso
+
+        marca = ahora_iso()
+        muestras: dict[str, MuestraNodo] = {}
+        futuros = {
+            self._grupo.submit(self._consultar, nodo, marca): nodo
+            for nodo in self.inventario.nodos_snmp()
+        }
+        for futuro in as_completed(futuros):
+            nodo = futuros[futuro]
+            try:
+                muestras[nodo.nombre] = futuro.result()
+            except Exception as exc:
+                REGISTRO.warning(&quot;Fallo al sondear %s: %s&quot;, nodo.nombre, exc)
+                muestras[nodo.nombre] = muestra_inalcanzable(
+                    nodo.nombre, nodo.direccion_gestion, str(exc), marca
+                )
+        for muestra in muestras.values():
+            if not muestra.alcanzable:
+                continue
+            for iface in muestra.interfaces.values():
+                iface.estado = clasificar_interfaz(iface.admin, iface.oper, False)
+        enlaces = evaluar(self.inventario, muestras)
+        for enlace in enlaces:
+            previo = self._estado_previo.get(enlace.identificador)
+            if previo != enlace.estado:
+                self._cambio[enlace.identificador] = marca
+                self._estado_previo[enlace.identificador] = enlace.estado
+            enlace.ultimo_cambio = self._cambio.get(enlace.identificador)
+        self._incidentes.procesar(nodos_desde_muestras(self.inventario, muestras), enlaces)
+        self._registrar_sondeo(marca, muestras)
+        return self._publicar(muestras, marca, hay_muestras=True, enlaces=enlaces)
+
+    def _registrar_sondeo(self, marca: str, muestras: dict[str, MuestraNodo]) -&gt; None:
+        &quot;&quot;&quot;Una línea por ciclo, sin comunidad, para comprobar el sondeo real.&quot;&quot;&quot;
+        partes = []
+        for nombre in sorted(muestras):
+            muestra = muestras[nombre]
+            if muestra.alcanzable:
+                partes.append(f&quot;{nombre}:{muestra.sys_name or '?'}&quot;)
+            else:
+                partes.append(f&quot;{nombre}:sin-respuesta&quot;)
+        ether3 = &quot;&quot;
+        pe1 = muestras.get(&quot;pe1&quot;)
+        if pe1 is not None and pe1.alcanzable and &quot;ether3&quot; in pe1.interfaces:
+            iface = pe1.interfaces[&quot;ether3&quot;]
+            ether3 = (
+                f&quot; pe1.ether3 ifIndex={iface.indice} admin={iface.admin}&quot;
+                f&quot; oper={iface.oper} estado={iface.estado}&quot;
+            )
+        REGISTRO.info(&quot;Sondeo SNMP %s: %s%s&quot;, marca, &quot; &quot;.join(partes), ether3)
+
+    def _consultar(self, nodo, marca: str) -&gt; MuestraNodo:
+        return self._snmp.consultar(nodo, self.inventario.interfaces_de(nodo.nombre), marca)
+
+    def _publicar(self, muestras, marca: str, hay_muestras: bool, enlaces=None) -&gt; Instantanea:
+        if enlaces is None:
+            enlaces = evaluar(self.inventario, muestras)
+        instantanea = Instantanea(
+            marca_tiempo=marca,
+            nodos=muestras,
+            enlaces={enlace.identificador: enlace for enlace in enlaces},
+            general=_general(self.inventario, muestras, enlaces, hay_muestras),
+        )
+        with self._candado:
+            self._actual = instantanea
+        return instantanea
+
+    def _bucle(self) -&gt; None:
+        while not self._parar.is_set():
+            inicio = time.monotonic()
+            try:
+                self.ejecutar_ciclo()
+            except Exception:
+                REGISTRO.exception(&quot;El ciclo de sondeo falló&quot;)
+            restante = self.intervalo - (time.monotonic() - inicio)
+            if self._parar.wait(max(0.0, restante)):
+                break
+</code></pre>
+<h4 id="nmslink_monitorpy"><code>nms/link_monitor.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Estados de interfaz y de enlace a partir del último sondeo.
+
+El estado del enlace es el de los puertos declarados en la topología.
+No es el estado de la VPN. Un agente que no responde deja el nodo en
+UNREACHABLE y no convierte sus interfaces en DOWN.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from inventory import Enlace, Inventario, Nodo
+from snmp_manager import MuestraNodo
+
+ESTADOS = (&quot;UP&quot;, &quot;DOWN&quot;, &quot;ADMIN_DOWN&quot;, &quot;DEGRADED&quot;, &quot;UNKNOWN&quot;, &quot;UNREACHABLE&quot;, &quot;SIN_AGENTE&quot;)
+FALLAS_ENLACE = {&quot;DOWN&quot;, &quot;ADMIN_DOWN&quot;, &quot;DEGRADED&quot;}
+
+# Mayor número gana al correlacionar dos extremos con agente.
+_PRIORIDAD = {
+    &quot;ADMIN_DOWN&quot;: 50,
+    &quot;DOWN&quot;: 40,
+    &quot;DEGRADED&quot;: 30,
+    &quot;UNREACHABLE&quot;: 20,
+    &quot;UNKNOWN&quot;: 10,
+    &quot;UP&quot;: 0,
+    &quot;SIN_AGENTE&quot;: -1,
+}
+
+
+def interfaz_excluida(nombre: str) -&gt; bool:
+    &quot;&quot;&quot;Loopback y ether1 de gestión no abren incidentes.&quot;&quot;&quot;
+    base = nombre.strip().lower().split(&quot;/&quot;)[-1]
+    return base in {&quot;ether1&quot;, &quot;lo&quot;, &quot;loopback&quot;} or base.startswith(&quot;loopback&quot;)
+
+
+def clasificar_interfaz(admin: int | None, oper: int | None, nodo_inalcanzable: bool = False) -&gt; str:
+    if nodo_inalcanzable:
+        return &quot;UNREACHABLE&quot;
+    if admin == 2:
+        return &quot;ADMIN_DOWN&quot;
+    if admin == 3:
+        return &quot;DEGRADED&quot;
+    if oper == 1:
+        return &quot;UP&quot;
+    if oper == 2:
+        return &quot;DOWN&quot;
+    if oper in {3, 5, 7}:
+        return &quot;DEGRADED&quot;
+    return &quot;UNKNOWN&quot;
+
+
+def correlacionar_enlace(
+    estado_a: str,
+    estado_b: str,
+    snmp_a: bool,
+    snmp_b: bool,
+) -&gt; tuple[str, str]:
+    &quot;&quot;&quot;Devuelve (estado del enlace, alcance).
+
+    Con un solo extremo SNMP se usa ese extremo y el alcance queda en
+    ``un_extremo``. El otro lado no recibe un estado inventado.
+    &quot;&quot;&quot;
+    if snmp_a and not snmp_b:
+        return estado_a, &quot;un_extremo&quot;
+    if snmp_b and not snmp_a:
+        return estado_b, &quot;un_extremo&quot;
+    if not snmp_a and not snmp_b:
+        return &quot;UNKNOWN&quot;, &quot;sin_snmp&quot;
+    relevantes = [estado for estado in (estado_a, estado_b) if estado != &quot;SIN_AGENTE&quot;]
+    if not relevantes:
+        return &quot;UNKNOWN&quot;, &quot;ambos_extremos&quot;
+    peor = max(relevantes, key=lambda estado: _PRIORIDAD.get(estado, 0))
+    return peor, &quot;ambos_extremos&quot;
+
+
+@dataclass
+class ExtremoObservado:
+    nodo: str
+    interfaz: str
+    estado: str
+    tiene_snmp: bool
+
+
+@dataclass
+class EnlaceObservado:
+    identificador: str
+    extremo_a: ExtremoObservado
+    extremo_b: ExtremoObservado
+    estado: str
+    alcance: str
+    vigilado: bool
+    ultimo_cambio: str | None = None
+
+
+def _buscar(muestra: MuestraNodo, interfaz: str):
+    if interfaz in muestra.interfaces:
+        return muestra.interfaces[interfaz]
+    for nombre, iface in muestra.interfaces.items():
+        if nombre.lower() == interfaz.lower():
+            return iface
+    return None
+
+
+def _estado_extremo(nodo: Nodo, interfaz: str, muestras: dict[str, MuestraNodo]) -&gt; str:
+    if not nodo.admite_snmp:
+        return &quot;SIN_AGENTE&quot;
+    muestra = muestras.get(nodo.nombre)
+    if muestra is None:
+        return &quot;UNKNOWN&quot;
+    if not muestra.alcanzable:
+        return &quot;UNREACHABLE&quot;
+    iface = _buscar(muestra, interfaz)
+    if iface is None:
+        return &quot;UNKNOWN&quot;
+    return clasificar_interfaz(iface.admin, iface.oper, False)
+
+
+def enlace_vigilado(enlace: Enlace, nodos: dict[str, Nodo]) -&gt; bool:
+    for extremo in (enlace.extremo_a, enlace.extremo_b):
+        nodo = nodos.get(extremo.nodo)
+        if nodo and nodo.admite_snmp and not interfaz_excluida(extremo.interfaz):
+            return True
+    return False
+
+
+def evaluar(inventario: Inventario, muestras: dict[str, MuestraNodo]) -&gt; list[EnlaceObservado]:
+    resultado: list[EnlaceObservado] = []
+    for enlace in inventario.enlaces:
+        nodo_a = inventario.nodos[enlace.extremo_a.nodo]
+        nodo_b = inventario.nodos[enlace.extremo_b.nodo]
+        estado_a = _estado_extremo(nodo_a, enlace.extremo_a.interfaz, muestras)
+        estado_b = _estado_extremo(nodo_b, enlace.extremo_b.interfaz, muestras)
+        estado, alcance = correlacionar_enlace(estado_a, estado_b, nodo_a.admite_snmp, nodo_b.admite_snmp)
+        resultado.append(
+            EnlaceObservado(
+                identificador=enlace.identificador,
+                extremo_a=ExtremoObservado(
+                    enlace.extremo_a.nodo, enlace.extremo_a.interfaz, estado_a, nodo_a.admite_snmp
+                ),
+                extremo_b=ExtremoObservado(
+                    enlace.extremo_b.nodo, enlace.extremo_b.interfaz, estado_b, nodo_b.admite_snmp
+                ),
+                estado=estado,
+                alcance=alcance,
+                vigilado=enlace_vigilado(enlace, inventario.nodos),
+            )
+        )
+    return resultado
+</code></pre>
+<h4 id="nmsincident_managerpy"><code>nms/incident_manager.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Confirmación, deduplicación y ciclo de vida de incidentes.
+
+La primera lectura no avisa por sí sola: hace falta el umbral de muestras
+consecutivas. Así el salto inicial unknown → estado no abre incidente hasta
+que el fallo sigue ahí después de la ventana. Hay un incidente por enlace,
+no uno por extremo. Si WhatsApp falla, la fila sigue existiendo.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+from datetime import datetime
+
+from database import BaseDatos, ahora_iso
+from link_monitor import FALLAS_ENLACE, EnlaceObservado
+from notifier import formatear_mensaje
+from snmp_manager import MuestraNodo
+
+
+def formato_duracion(segundos: float | None) -&gt; str:
+    if segundos is None:
+        return &quot;en curso&quot;
+    total = max(0, int(segundos))
+    minutos, resto = divmod(total, 60)
+    horas, minutos = divmod(minutos, 60)
+    if horas:
+        return f&quot;{horas} h {minutos} min {resto} s&quot;
+    if minutos:
+        return f&quot;{minutos} min {resto} s&quot;
+    return f&quot;{resto} s&quot;
+
+
+@dataclass
+class NodoObservado:
+    nombre: str
+    tiene_snmp: bool
+    alcanzable: bool | None
+
+
+@dataclass
+class _Seguimiento:
+    muestras_fallo: int = 0
+    muestras_ok: int = 0
+    incidente_id: int | None = None
+
+
+class GestorIncidentes:
+    def __init__(self, base: BaseDatos, notificador, umbral: int) -&gt; None:
+        self._base = base
+        self._notificador = notificador
+        self.umbral = max(1, umbral)
+        self._candado = threading.Lock()
+        self._seguimientos: dict[str, _Seguimiento] = {}
+        for fila in base.abiertos():
+            self._seguimientos[fila[&quot;clave&quot;]] = _Seguimiento(
+                muestras_fallo=self.umbral,
+                incidente_id=fila[&quot;id&quot;],
+            )
+        self._reintentar_pendientes()
+
+    def procesar(self, nodos: list[NodoObservado], enlaces: list[EnlaceObservado]) -&gt; None:
+        with self._candado:
+            vistos: set[str] = set()
+            for nodo in nodos:
+                if not nodo.tiene_snmp or nodo.alcanzable is None:
+                    continue
+                clave = f&quot;dispositivo:{nodo.nombre}&quot;
+                if clave in vistos:
+                    continue
+                vistos.add(clave)
+                self._seguir(
+                    clave,
+                    es_fallo=not nodo.alcanzable,
+                    campos={
+                        &quot;tipo&quot;: &quot;dispositivo&quot;,
+                        &quot;severidad&quot;: &quot;critica&quot;,
+                        &quot;dispositivo&quot;: nodo.nombre,
+                        &quot;interfaz&quot;: None,
+                        &quot;enlace&quot;: None,
+                        &quot;estado_observado&quot;: &quot;UNREACHABLE&quot; if not nodo.alcanzable else &quot;UP&quot;,
+                        &quot;detalle&quot;: f&quot;{nodo.nombre} no responde a SNMP&quot; if not nodo.alcanzable else &quot;&quot;,
+                    },
+                )
+            for enlace in enlaces:
+                if not enlace.vigilado or enlace.identificador in vistos:
+                    continue
+                vistos.add(enlace.identificador)
+                es_fallo = enlace.estado in FALLAS_ENLACE
+                self._seguir(
+                    f&quot;enlace:{enlace.identificador}&quot;,
+                    es_fallo=es_fallo,
+                    campos={
+                        &quot;tipo&quot;: &quot;admin_down&quot; if enlace.estado == &quot;ADMIN_DOWN&quot; else &quot;enlace&quot;,
+                        &quot;severidad&quot;: &quot;advertencia&quot; if enlace.estado in {&quot;ADMIN_DOWN&quot;, &quot;DEGRADED&quot;} else &quot;critica&quot;,
+                        &quot;dispositivo&quot;: _dispositivos(enlace),
+                        &quot;interfaz&quot;: _interfaces(enlace),
+                        &quot;enlace&quot;: enlace.identificador,
+                        &quot;estado_observado&quot;: enlace.estado,
+                        &quot;detalle&quot;: _detalle(enlace),
+                    },
+                )
+
+    def listar(self, estado: str | None = None, dispositivo: str | None = None) -&gt; list[dict]:
+        filas = self._base.listar(None if not estado or estado == &quot;todos&quot; else estado)
+        if dispositivo and dispositivo != &quot;todos&quot;:
+            filas = [fila for fila in filas if _coincide(fila, dispositivo)]
+        for fila in filas:
+            if fila[&quot;estado&quot;] == &quot;abierto&quot; and fila.get(&quot;inicio&quot;):
+                inicio = datetime.fromisoformat(fila[&quot;inicio&quot;])
+                fin = datetime.now(inicio.tzinfo)
+                fila[&quot;duracion_segundos&quot;] = (fin - inicio).total_seconds()
+        return filas
+
+    def contar_abiertos(self) -&gt; int:
+        return self._base.contar_abiertos()
+
+    def _seguir(self, clave: str, es_fallo: bool, campos: dict) -&gt; None:
+        seguimiento = self._seguimientos.setdefault(clave, _Seguimiento())
+        if es_fallo:
+            seguimiento.muestras_fallo += 1
+            seguimiento.muestras_ok = 0
+            if seguimiento.incidente_id is None and seguimiento.muestras_fallo &gt;= self.umbral:
+                self._abrir(seguimiento, clave, campos)
+        else:
+            seguimiento.muestras_ok += 1
+            seguimiento.muestras_fallo = 0
+            if seguimiento.incidente_id is not None and seguimiento.muestras_ok &gt;= self.umbral:
+                self._recuperar(seguimiento, campos)
+
+    def _abrir(self, seguimiento: _Seguimiento, clave: str, campos: dict) -&gt; None:
+        marca = ahora_iso()
+        ident = self._base.insertar_incidente({**campos, &quot;clave&quot;: clave, &quot;inicio&quot;: marca})
+        seguimiento.incidente_id = ident
+        self._avisar(ident, &quot;deteccion&quot;, campos, marca, None)
+
+    def _recuperar(self, seguimiento: _Seguimiento, campos: dict) -&gt; None:
+        ident = seguimiento.incidente_id
+        fila = self._base.obtener(ident) if ident is not None else None
+        marca = ahora_iso()
+        duracion = None
+        if fila and fila.get(&quot;inicio&quot;):
+            inicio = datetime.fromisoformat(fila[&quot;inicio&quot;])
+            duracion = (datetime.fromisoformat(marca) - inicio).total_seconds()
+        if ident is not None:
+            self._base.marcar_recuperado(ident, marca, duracion or 0)
+            aviso = {
+                **campos,
+                &quot;estado_observado&quot;: &quot;recuperado&quot;,
+                &quot;dispositivo&quot;: (fila or {}).get(&quot;dispositivo&quot;) or campos.get(&quot;dispositivo&quot;),
+                &quot;interfaz&quot;: (fila or {}).get(&quot;interfaz&quot;) or campos.get(&quot;interfaz&quot;),
+                &quot;enlace&quot;: (fila or {}).get(&quot;enlace&quot;) or campos.get(&quot;enlace&quot;),
+            }
+            self._avisar(ident, &quot;recuperacion&quot;, aviso, marca, duracion)
+        seguimiento.incidente_id = None
+        seguimiento.muestras_ok = 0
+        seguimiento.muestras_fallo = 0
+
+    def _avisar(self, ident: int, fase: str, campos: dict, marca: str, duracion: float | None) -&gt; None:
+        texto = formatear_mensaje(
+            fase=fase,
+            identificador=ident,
+            dispositivo=campos.get(&quot;dispositivo&quot;),
+            interfaz=campos.get(&quot;interfaz&quot;),
+            enlace=campos.get(&quot;enlace&quot;),
+            estado=campos.get(&quot;estado_observado&quot;) or &quot;&quot;,
+            marca_tiempo=marca,
+            duracion=formato_duracion(duracion) if fase == &quot;recuperacion&quot; else None,
+        )
+        from notifier import ResultadoAviso
+
+        try:
+            resultado = self._notificador.enviar(texto)
+        except Exception as exc:
+            resultado = ResultadoAviso(False, None, &quot;fallo&quot;, str(exc), &quot;fallo&quot;)
+        self._base.registrar_aviso(ident, fase, texto, resultado)
+
+    def _reintentar_pendientes(self) -&gt; None:
+        for fila in self._base.pendientes_de_aviso():
+            self._avisar(
+                fila[&quot;id&quot;],
+                &quot;deteccion&quot;,
+                {
+                    &quot;dispositivo&quot;: fila.get(&quot;dispositivo&quot;),
+                    &quot;interfaz&quot;: fila.get(&quot;interfaz&quot;),
+                    &quot;enlace&quot;: fila.get(&quot;enlace&quot;),
+                    &quot;estado_observado&quot;: fila.get(&quot;estado_observado&quot;),
+                },
+                fila.get(&quot;inicio&quot;) or ahora_iso(),
+                None,
+            )
+
+
+def _dispositivos(enlace: EnlaceObservado) -&gt; str:
+    nombres = []
+    for extremo in (enlace.extremo_a, enlace.extremo_b):
+        if extremo.tiene_snmp and extremo.nodo not in nombres:
+            nombres.append(extremo.nodo)
+    return &quot;, &quot;.join(nombres)
+
+
+def _interfaces(enlace: EnlaceObservado) -&gt; str:
+    afectadas = [
+        f&quot;{extremo.nodo}:{extremo.interfaz}&quot;
+        for extremo in (enlace.extremo_a, enlace.extremo_b)
+        if extremo.estado in FALLAS_ENLACE
+    ]
+    if not afectadas:
+        afectadas = [
+            f&quot;{enlace.extremo_a.nodo}:{enlace.extremo_a.interfaz}&quot;,
+            f&quot;{enlace.extremo_b.nodo}:{enlace.extremo_b.interfaz}&quot;,
+        ]
+    return &quot;, &quot;.join(afectadas)
+
+
+def _detalle(enlace: EnlaceObservado) -&gt; str:
+    return (
+        f&quot;{enlace.extremo_a.nodo}:{enlace.extremo_a.interfaz}={enlace.extremo_a.estado}; &quot;
+        f&quot;{enlace.extremo_b.nodo}:{enlace.extremo_b.interfaz}={enlace.extremo_b.estado}; &quot;
+        f&quot;alcance={enlace.alcance}&quot;
+    )
+
+
+def _coincide(fila: dict, dispositivo: str) -&gt; bool:
+    texto = &quot; &quot;.join(
+        parte
+        for parte in (fila.get(&quot;dispositivo&quot;) or &quot;&quot;, fila.get(&quot;enlace&quot;) or &quot;&quot;, fila.get(&quot;interfaz&quot;) or &quot;&quot;)
+        if parte
+    )
+    tokens = {
+        trozo.strip()
+        for trozo in texto.replace(&quot;,&quot;, &quot; &quot;).replace(&quot;:&quot;, &quot; &quot;).replace(&quot;--&quot;, &quot; &quot;).split()
+        if trozo.strip()
+    }
+    return dispositivo in tokens or dispositivo == fila.get(&quot;dispositivo&quot;)
+
+
+def nodos_desde_muestras(inventario, muestras: dict[str, MuestraNodo]) -&gt; list[NodoObservado]:
+    observados = []
+    for nodo in inventario.nodos.values():
+        if not nodo.admite_snmp:
+            observados.append(NodoObservado(nodo.nombre, False, None))
+            continue
+        muestra = muestras.get(nodo.nombre)
+        if muestra is None:
+            observados.append(NodoObservado(nodo.nombre, True, None))
+        else:
+            observados.append(NodoObservado(nodo.nombre, True, muestra.alcanzable))
+    return observados
+</code></pre>
+<h4 id="nmsdatabasepy"><code>nms/database.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;SQLite de incidentes. El registro no depende de que el aviso salga.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def ahora_iso() -&gt; str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+class BaseDatos:
+    def __init__(self, ruta: Path | str) -&gt; None:
+        self.ruta = Path(ruta)
+        self.ruta.parent.mkdir(parents=True, exist_ok=True)
+        self._candado = threading.Lock()
+        self._conexion = sqlite3.connect(self.ruta, check_same_thread=False)
+        self._conexion.row_factory = sqlite3.Row
+        self._conexion.execute(&quot;PRAGMA journal_mode=WAL&quot;)
+        self._crear()
+
+    def _crear(self) -&gt; None:
+        self._conexion.executescript(
+            &quot;&quot;&quot;
+            CREATE TABLE IF NOT EXISTS incidentes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                clave TEXT NOT NULL,
+                tipo TEXT NOT NULL,
+                severidad TEXT NOT NULL,
+                estado TEXT NOT NULL,
+                dispositivo TEXT,
+                interfaz TEXT,
+                enlace TEXT,
+                estado_observado TEXT NOT NULL,
+                detalle TEXT,
+                inicio TEXT NOT NULL,
+                recuperacion TEXT,
+                duracion_segundos REAL,
+                notificacion_deteccion TEXT NOT NULL DEFAULT 'pendiente',
+                notificacion_recuperacion TEXT,
+                sid_deteccion TEXT,
+                sid_recuperacion TEXT,
+                estado_solicitud_deteccion TEXT,
+                estado_solicitud_recuperacion TEXT,
+                entregado_deteccion INTEGER NOT NULL DEFAULT 0,
+                entregado_recuperacion INTEGER NOT NULL DEFAULT 0,
+                error_notificacion TEXT
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS incidentes_abiertos_clave
+                ON incidentes(clave) WHERE estado = 'abierto';
+            CREATE TABLE IF NOT EXISTS avisos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                incidente_id INTEGER NOT NULL,
+                fase TEXT NOT NULL,
+                texto TEXT,
+                sid TEXT,
+                estado_solicitud TEXT,
+                entregado INTEGER NOT NULL DEFAULT 0,
+                error TEXT,
+                creado TEXT NOT NULL
+            );
+            &quot;&quot;&quot;
+        )
+        self._conexion.commit()
+
+    def insertar_incidente(self, campos: dict) -&gt; int:
+        with self._candado:
+            cursor = self._conexion.execute(
+                &quot;&quot;&quot;
+                INSERT INTO incidentes (
+                    clave, tipo, severidad, estado, dispositivo, interfaz, enlace,
+                    estado_observado, detalle, inicio, notificacion_deteccion
+                ) VALUES (?, ?, ?, 'abierto', ?, ?, ?, ?, ?, ?, 'pendiente')
+                &quot;&quot;&quot;,
+                (
+                    campos[&quot;clave&quot;],
+                    campos[&quot;tipo&quot;],
+                    campos[&quot;severidad&quot;],
+                    campos.get(&quot;dispositivo&quot;),
+                    campos.get(&quot;interfaz&quot;),
+                    campos.get(&quot;enlace&quot;),
+                    campos[&quot;estado_observado&quot;],
+                    campos.get(&quot;detalle&quot;),
+                    campos[&quot;inicio&quot;],
+                ),
+            )
+            self._conexion.commit()
+            return int(cursor.lastrowid)
+
+    def registrar_aviso(self, incidente_id: int, fase: str, texto: str, resultado) -&gt; None:
+        columna = &quot;deteccion&quot; if fase == &quot;deteccion&quot; else &quot;recuperacion&quot;
+        with self._candado:
+            self._conexion.execute(
+                f&quot;&quot;&quot;
+                UPDATE incidentes SET
+                    notificacion_{columna} = ?,
+                    sid_{columna} = ?,
+                    estado_solicitud_{columna} = ?,
+                    entregado_{columna} = ?,
+                    error_notificacion = ?
+                WHERE id = ?
+                &quot;&quot;&quot;,
+                (
+                    resultado.clasificacion,
+                    resultado.sid,
+                    resultado.estado_solicitud,
+                    1 if resultado.entregado else 0,
+                    resultado.error,
+                    incidente_id,
+                ),
+            )
+            self._conexion.execute(
+                &quot;&quot;&quot;
+                INSERT INTO avisos (
+                    incidente_id, fase, texto, sid, estado_solicitud, entregado, error, creado
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                &quot;&quot;&quot;,
+                (
+                    incidente_id,
+                    fase,
+                    texto,
+                    resultado.sid,
+                    resultado.estado_solicitud,
+                    1 if resultado.entregado else 0,
+                    resultado.error,
+                    ahora_iso(),
+                ),
+            )
+            self._conexion.commit()
+
+    def marcar_recuperado(self, incidente_id: int, cuando: str, duracion: float) -&gt; None:
+        with self._candado:
+            self._conexion.execute(
+                &quot;&quot;&quot;
+                UPDATE incidentes
+                SET estado = 'recuperado', recuperacion = ?, duracion_segundos = ?
+                WHERE id = ? AND estado = 'abierto'
+                &quot;&quot;&quot;,
+                (cuando, duracion, incidente_id),
+            )
+            self._conexion.commit()
+
+    def abiertos(self) -&gt; list[dict]:
+        with self._candado:
+            filas = self._conexion.execute(
+                &quot;SELECT * FROM incidentes WHERE estado = 'abierto' ORDER BY id&quot;
+            ).fetchall()
+        return [dict(fila) for fila in filas]
+
+    def pendientes_de_aviso(self) -&gt; list[dict]:
+        with self._candado:
+            filas = self._conexion.execute(
+                &quot;&quot;&quot;
+                SELECT * FROM incidentes
+                WHERE estado = 'abierto'
+                  AND notificacion_deteccion = 'pendiente'
+                  AND sid_deteccion IS NULL
+                &quot;&quot;&quot;
+            ).fetchall()
+        return [dict(fila) for fila in filas]
+
+    def obtener(self, incidente_id: int) -&gt; dict | None:
+        with self._candado:
+            fila = self._conexion.execute(
+                &quot;SELECT * FROM incidentes WHERE id = ?&quot;, (incidente_id,)
+            ).fetchone()
+        return dict(fila) if fila else None
+
+    def listar(self, estado: str | None = None) -&gt; list[dict]:
+        consulta = &quot;SELECT * FROM incidentes&quot;
+        parametros: tuple = ()
+        if estado and estado != &quot;todos&quot;:
+            consulta += &quot; WHERE estado = ?&quot;
+            parametros = (estado,)
+        consulta += &quot; ORDER BY CASE estado WHEN 'abierto' THEN 0 ELSE 1 END, inicio DESC, id DESC&quot;
+        with self._candado:
+            filas = self._conexion.execute(consulta, parametros).fetchall()
+        return [dict(fila) for fila in filas]
+
+    def contar_abiertos(self) -&gt; int:
+        with self._candado:
+            fila = self._conexion.execute(
+                &quot;SELECT COUNT(*) AS n FROM incidentes WHERE estado = 'abierto'&quot;
+            ).fetchone()
+        return int(fila[&quot;n&quot;])
+
+    def avisos_de(self, incidente_id: int) -&gt; list[dict]:
+        with self._candado:
+            filas = self._conexion.execute(
+                &quot;SELECT * FROM avisos WHERE incidente_id = ? ORDER BY id&quot;, (incidente_id,)
+            ).fetchall()
+        return [dict(fila) for fila in filas]
+
+    def cerrar(self) -&gt; None:
+        with self._candado:
+            self._conexion.close()
+</code></pre>
+<h4 id="nmsnotifierpy"><code>nms/notifier.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Avisos desacoplados del gestor de incidentes.
+
+WHATSAPP_ENABLED distinto de true deja el proceso en modo prueba y no llama
+a Twilio. Un SID o un HTTP 201 no significan entrega: solo se marca entregado
+si el estado consultado es delivered o read.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+ESTADOS_ENTREGADOS = {&quot;delivered&quot;, &quot;read&quot;}
+
+
+@dataclass(frozen=True)
+class ResultadoAviso:
+    entregado: bool
+    sid: str | None
+    estado_solicitud: str
+    error: str | None
+    clasificacion: str
+
+
+def formatear_mensaje(
+    *,
+    fase: str,
+    identificador: int | str,
+    dispositivo: str | None,
+    interfaz: str | None,
+    enlace: str | None,
+    estado: str,
+    marca_tiempo: str,
+    duracion: str | None = None,
+) -&gt; str:
+    titulo = &quot;RECUPERACIÓN&quot; if fase == &quot;recuperacion&quot; else &quot;INCIDENTE&quot;
+    lineas = [
+        f&quot;NMS mpls-nos · {titulo}&quot;,
+        f&quot;Identificador: {identificador}&quot;,
+        f&quot;Dispositivo: {dispositivo or '—'}&quot;,
+        f&quot;Interfaz: {interfaz or '—'}&quot;,
+        f&quot;Enlace: {enlace or '—'}&quot;,
+        f&quot;Estado: {estado}&quot;,
+        &quot;Detección: SNMP&quot;,
+        f&quot;Hora: {marca_tiempo}&quot;,
+    ]
+    if fase == &quot;recuperacion&quot;:
+        lineas.append(f&quot;Duración: {duracion or '—'}&quot;)
+    return &quot;\n&quot;.join(lineas)
+
+
+def _limpiar(texto: str | None, secreto: str) -&gt; str | None:
+    if texto is None:
+        return None
+    if secreto:
+        return texto.replace(secreto, &quot;***&quot;)
+    return texto
+
+
+def _canal(numero: str) -&gt; str:
+    numero = numero.strip()
+    if numero.startswith(&quot;whatsapp:&quot;):
+        return numero
+    return &quot;whatsapp:&quot; + numero
+
+
+class NotificadorPrueba:
+    &quot;&quot;&quot;Genera el texto y no llama al proveedor.&quot;&quot;&quot;
+
+    def __init__(self, motivo: str = &quot;modo_prueba&quot;) -&gt; None:
+        self.motivo = motivo
+        self.textos: list[str] = []
+
+    def enviar(self, texto: str) -&gt; ResultadoAviso:
+        self.textos.append(texto)
+        return ResultadoAviso(
+            entregado=False,
+            sid=None,
+            estado_solicitud=self.motivo,
+            error=None,
+            clasificacion=self.motivo,
+        )
+
+
+class NotificadorWhatsAppTwilio:
+    def __init__(self, cliente, origen: str, destino: str, reintentos: int = 2, token: str = &quot;&quot;) -&gt; None:
+        self._cliente = cliente
+        self._origen = _canal(origen)
+        self._destino = _canal(destino)
+        self._reintentos = max(1, reintentos)
+        self._token = token
+
+    def enviar(self, texto: str) -&gt; ResultadoAviso:
+        ultimo = &quot;sin intento&quot;
+        for _ in range(self._reintentos):
+            try:
+                mensaje = self._cliente.messages.create(
+                    to=self._destino,
+                    from_=self._origen,
+                    body=texto,
+                )
+                sid = getattr(mensaje, &quot;sid&quot;, None)
+                estado = str(getattr(mensaje, &quot;status&quot;, &quot;&quot;) or &quot;&quot;)
+                entregado = estado.lower() in ESTADOS_ENTREGADOS
+                if sid and not entregado:
+                    estado, entregado = self._comprobar(sid, estado)
+                clasificacion = &quot;entregada&quot; if entregado else &quot;aceptada&quot;
+                return ResultadoAviso(
+                    entregado=entregado,
+                    sid=str(sid) if sid else None,
+                    estado_solicitud=estado or &quot;accepted&quot;,
+                    error=None,
+                    clasificacion=clasificacion,
+                )
+            except Exception as exc:
+                ultimo = _limpiar(str(exc), self._token) or &quot;fallo del proveedor&quot;
+        return ResultadoAviso(
+            entregado=False,
+            sid=None,
+            estado_solicitud=&quot;fallo&quot;,
+            error=ultimo,
+            clasificacion=&quot;fallo&quot;,
+        )
+
+    def _comprobar(self, sid: str, estado_previo: str) -&gt; tuple[str, bool]:
+        try:
+            contexto = self._cliente.messages(sid)
+            fresco = contexto.fetch()
+            estado = str(getattr(fresco, &quot;status&quot;, &quot;&quot;) or estado_previo)
+        except Exception:
+            return estado_previo, False
+        return estado, estado.lower() in ESTADOS_ENTREGADOS
+
+
+def crear_notificador(configuracion):
+    if not configuracion.whatsapp_habilitado:
+        return NotificadorPrueba(&quot;modo_prueba&quot;)
+    if not configuracion.credenciales_completas():
+        return NotificadorPrueba(&quot;sin_credenciales&quot;)
+    from twilio.http.http_client import TwilioHttpClient
+    from twilio.rest import Client
+
+    http = TwilioHttpClient(timeout=10, max_retries=0)
+    cliente = Client(configuracion.twilio_sid, configuracion.twilio_token, http_client=http)
+    return NotificadorWhatsAppTwilio(
+        cliente,
+        configuracion.twilio_desde,
+        configuracion.twilio_hacia,
+        reintentos=configuracion.reintentos_aviso,
+        token=configuracion.twilio_token,
+    )
+</code></pre>
+<h4 id="nmsapppy"><code>nms/app.py</code></h4>
+<pre><code class="language-python">&quot;&quot;&quot;Interfaz Dash. Los callbacks solo leen la última instantánea del sondeo.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import dash_cytoscape as cito
+from dash import Dash, Input, Output, ctx, dcc, html, no_update
+
+from config import cargar_configuracion
+from database import BaseDatos
+from incident_manager import GestorIncidentes, formato_duracion
+from inventory import Inventario, cargar_inventario
+from notifier import crear_notificador
+from poller import Sondeador
+from snmp_manager import GestorSnmp
+from topology import MARCA, Anotaciones, cargar_anotaciones, construir_elementos, construir_hoja
+
+CARPETA = Path(__file__).resolve().parent
+REGISTRO = logging.getLogger(&quot;nms&quot;)
+
+ADMIN = {1: &quot;up&quot;, 2: &quot;down&quot;, 3: &quot;testing&quot;}
+OPER = {
+    1: &quot;up&quot;,
+    2: &quot;down&quot;,
+    3: &quot;testing&quot;,
+    4: &quot;unknown&quot;,
+    5: &quot;dormant&quot;,
+    6: &quot;notPresent&quot;,
+    7: &quot;lowerLayerDown&quot;,
+}
+ALCANCE = {
+    &quot;ambos_extremos&quot;: &quot;los dos extremos SNMP&quot;,
+    &quot;un_extremo&quot;: &quot;un extremo SNMP; el otro no tiene agente&quot;,
+    &quot;sin_snmp&quot;: &quot;sin agente en los extremos&quot;,
+}
+
+
+def _tasa(bps: float | None, discontinuidad: bool) -&gt; str:
+    if discontinuidad:
+        return &quot;discontinuidad&quot;
+    if bps is None:
+        return &quot;sin dato&quot;
+    if bps &lt; 1000:
+        return f&quot;{bps:.0f} bps&quot;
+    if bps &lt; 1_000_000:
+        return f&quot;{bps / 1000:.1f} kbps&quot;
+    return f&quot;{bps / 1_000_000:.2f} Mbps&quot;
+
+
+def _bytes(valor: int | None) -&gt; str:
+    if valor is None:
+        return &quot;—&quot;
+    return f&quot;{valor:,}&quot;.replace(&quot;,&quot;, &quot; &quot;)
+
+
+def _uptime(ticks: int | None) -&gt; str:
+    if ticks is None:
+        return &quot;—&quot;
+    segundos = int(ticks) // 100
+    dias, resto = divmod(segundos, 86400)
+    horas, resto = divmod(resto, 3600)
+    minutos, seg = divmod(resto, 60)
+    if dias:
+        return f&quot;{dias}d {horas}h {minutos}m&quot;
+    return f&quot;{horas}h {minutos}m {seg}s&quot;
+
+
+def _aviso(fila: dict, fase: str) -&gt; str:
+    if fase == &quot;recuperacion&quot; and fila.get(&quot;estado&quot;) == &quot;abierto&quot;:
+        return &quot;—&quot;
+    clave = &quot;deteccion&quot; if fase == &quot;deteccion&quot; else &quot;recuperacion&quot;
+    clasificacion = fila.get(f&quot;notificacion_{clave}&quot;) or &quot;pendiente&quot;
+    sid = fila.get(f&quot;sid_{clave}&quot;)
+    solicitud = fila.get(f&quot;estado_solicitud_{clave}&quot;)
+    if fila.get(f&quot;entregado_{clave}&quot;):
+        return f&quot;entregada {sid or ''}&quot;.strip()
+    if clasificacion == &quot;modo_prueba&quot;:
+        return &quot;modo prueba, no enviado&quot;
+    if clasificacion == &quot;sin_credenciales&quot;:
+        return &quot;sin credenciales&quot;
+    if clasificacion == &quot;fallo&quot;:
+        return &quot;fallo de envío&quot;
+    if sid:
+        return f&quot;solicitud {solicitud or 'aceptada'} · {sid}&quot;
+    return clasificacion
+
+
+def _chip(titulo: str, valor, clase: str = &quot;&quot;):
+    return html.Div(
+        className=f&quot;chip {clase}&quot;.strip(),
+        children=[html.Span(titulo, className=&quot;chip-titulo&quot;), html.Strong(str(valor), className=&quot;chip-valor&quot;)],
+    )
+
+
+def _leyenda():
+    items = [
+        (&quot;operativo&quot;, &quot;operativo · línea continua&quot;),
+        (&quot;caido&quot;, &quot;caído · línea discontinua&quot;),
+        (&quot;admin&quot;, &quot;admin · línea discontinua, más gruesa&quot;),
+        (&quot;degradado&quot;, &quot;degradado · línea punteada&quot;),
+        (&quot;desconocido&quot;, &quot;desconocido / inalcanzable · línea punteada gris&quot;),
+    ]
+    return html.Ul(
+        className=&quot;leyenda&quot;,
+        children=[html.Li(className=f&quot;leyenda-{clase}&quot;, children=texto) for clase, texto in items],
+    )
+
+
+def _resumen(inventario: Inventario, sondeador: Sondeador, abiertos: int):
+    foto = sondeador.instantanea()
+    snmp = inventario.nodos_snmp()
+    disponibles = sum(1 for nodo in snmp if foto.nodos.get(nodo.nombre) and foto.nodos[nodo.nombre].alcanzable)
+    activos = sum(1 for enlace in foto.enlaces.values() if enlace.estado == &quot;UP&quot;)
+    afectados = sum(
+        1
+        for enlace in foto.enlaces.values()
+        if enlace.vigilado and enlace.estado in {&quot;DOWN&quot;, &quot;ADMIN_DOWN&quot;, &quot;DEGRADED&quot;, &quot;UNREACHABLE&quot;}
+    )
+    return html.Div(
+        className=&quot;chips&quot;,
+        children=[
+            _chip(&quot;Laboratorio&quot;, inventario.nombre),
+            _chip(&quot;Estado&quot;, foto.general, f&quot;estado-{foto.general.replace(' ', '-')}&quot;),
+            _chip(&quot;Administrables&quot;, len(snmp)),
+            _chip(&quot;Disponibles&quot;, disponibles),
+            _chip(&quot;Enlaces activos&quot;, activos),
+            _chip(&quot;Enlaces afectados&quot;, afectados),
+            _chip(&quot;Incidentes abiertos&quot;, abiertos),
+            _chip(&quot;Última actualización&quot;, foto.marca_tiempo or &quot;aún no hay sondeo&quot;),
+        ],
+    )
+
+
+def _tabla_interfaces(muestra) -&gt; html.Table:
+    filas = []
+    for nombre in sorted(muestra.interfaces):
+        iface = muestra.interfaces[nombre]
+        filas.append(
+            html.Tr(
+                children=[
+                    html.Td(nombre),
+                    html.Td(MARCA.get(iface.estado, iface.estado)),
+                    html.Td(ADMIN.get(iface.admin, &quot;—&quot;)),
+                    html.Td(OPER.get(iface.oper, &quot;—&quot;)),
+                    html.Td(_bytes(iface.octetos_rx)),
+                    html.Td(_bytes(iface.octetos_tx)),
+                    html.Td(_tasa(iface.tasa_rx_bps, iface.discontinuidad)),
+                    html.Td(_tasa(iface.tasa_tx_bps, iface.discontinuidad)),
+                    html.Td(iface.errores_rx if iface.errores_rx is not None else &quot;—&quot;),
+                    html.Td(iface.errores_tx if iface.errores_tx is not None else &quot;—&quot;),
+                    html.Td(&quot;32 bits&quot; if iface.ancho_contador == 32 else &quot;64 bits&quot;),
+                ]
+            )
+        )
+    return html.Table(
+        className=&quot;tabla&quot;,
+        children=[
+            html.Thead(
+                html.Tr(
+                    [
+                        html.Th(titulo)
+                        for titulo in (
+                            &quot;Interfaz&quot;,
+                            &quot;Estado&quot;,
+                            &quot;Admin&quot;,
+                            &quot;Oper&quot;,
+                            &quot;Bytes rx&quot;,
+                            &quot;Bytes tx&quot;,
+                            &quot;Tasa rx&quot;,
+                            &quot;Tasa tx&quot;,
+                            &quot;Errores rx&quot;,
+                            &quot;Errores tx&quot;,
+                            &quot;Contador&quot;,
+                        )
+                    ]
+                )
+            ),
+            html.Tbody(filas),
+        ],
+    )
+
+
+def _incidentes_html(filas: list[dict]) -&gt; html.Table:
+    cuerpo = []
+    for fila in filas:
+        cuerpo.append(
+            html.Tr(
+                className=f&quot;sev-{fila['severidad']} est-{fila['estado']}&quot;,
+                children=[
+                    html.Td(fila[&quot;id&quot;]),
+                    html.Td(fila[&quot;estado&quot;]),
+                    html.Td(fila[&quot;severidad&quot;]),
+                    html.Td(fila[&quot;tipo&quot;]),
+                    html.Td(fila.get(&quot;dispositivo&quot;) or &quot;—&quot;),
+                    html.Td(fila.get(&quot;enlace&quot;) or fila.get(&quot;interfaz&quot;) or &quot;—&quot;),
+                    html.Td(MARCA.get(fila.get(&quot;estado_observado&quot;), fila.get(&quot;estado_observado&quot;))),
+                    html.Td(fila.get(&quot;inicio&quot;)),
+                    html.Td(fila.get(&quot;recuperacion&quot;) or &quot;—&quot;),
+                    html.Td(formato_duracion(fila.get(&quot;duracion_segundos&quot;))),
+                    html.Td(f&quot;detección: {_aviso(fila, 'deteccion')} · recuperación: {_aviso(fila, 'recuperacion')}&quot;),
+                ],
+            )
+        )
+    if not cuerpo:
+        cuerpo.append(html.Tr([html.Td(&quot;Sin incidentes para este filtro&quot;, colSpan=11)]))
+    return html.Table(
+        className=&quot;tabla&quot;,
+        children=[
+            html.Thead(
+                html.Tr(
+                    [
+                        html.Th(titulo)
+                        for titulo in (
+                            &quot;Id&quot;,
+                            &quot;Estado&quot;,
+                            &quot;Severidad&quot;,
+                            &quot;Tipo&quot;,
+                            &quot;Dispositivo&quot;,
+                            &quot;Enlace&quot;,
+                            &quot;Observado&quot;,
+                            &quot;Inicio&quot;,
+                            &quot;Recuperación&quot;,
+                            &quot;Duración&quot;,
+                            &quot;WhatsApp&quot;,
+                        )
+                    ]
+                )
+            ),
+            html.Tbody(cuerpo),
+        ],
+    )
+
+
+def _panel_nodo(inventario: Inventario, sondeador: Sondeador, incidentes: GestorIncidentes, seleccionado: str | None):
+    if not seleccionado or seleccionado not in inventario.nodos:
+        if seleccionado:
+            return html.P(&quot;Grupo de la topología. Elige un nodo o un enlace.&quot;)
+        return html.P(&quot;Selecciona un router o un enlace.&quot;)
+    nodo = inventario.nodos[seleccionado]
+    foto = sondeador.instantanea()
+    muestra = foto.nodos.get(nodo.nombre)
+    if nodo.desplegado is None:
+        despliegue = &quot;despliegue no contrastado&quot;
+    elif nodo.desplegado:
+        despliegue = &quot;desplegado&quot;
+    else:
+        despliegue = &quot;declarado, no aparece en topology-data.json&quot;
+    piezas = [
+        html.H3(nodo.nombre),
+        html.P(f&quot;Rol {nodo.rol} · empresa {nodo.empresa or '—'} · sede {nodo.sede or '—'}&quot;),
+        html.P(f&quot;Gestión {nodo.direccion_gestion or '—'} · {nodo.kind} · {nodo.imagen or 'sin imagen'}&quot;),
+        html.P(despliegue),
+    ]
+    if not nodo.admite_snmp:
+        piezas.append(html.P(&quot;Sin agente SNMP. No se inventa el estado de sus interfaces.&quot;))
+    elif muestra is None:
+        piezas.append(html.P(&quot;SNMP aún no consultado.&quot;))
+    elif not muestra.alcanzable:
+        piezas.append(html.P(f&quot;SNMP inalcanzable. {muestra.error or ''} Las interfaces no se marcan caídas.&quot;))
+    else:
+        piezas.extend(
+            [
+                html.P(
+                    f&quot;SNMP operativo · sysName {muestra.sys_name or '—'} · uptime {_uptime(muestra.sys_uptime)} · consulta {muestra.marca_tiempo}&quot;
+                ),
+                html.P(muestra.sys_descr or &quot;&quot;),
+                _tabla_interfaces(muestra),
+            ]
+        )
+        if muestra.ancho_contador == 32:
+            piezas.insert(-1, html.P(&quot;Contadores de 32 bits: el agente no entregó ifHC*.&quot;))
+    relacionados = [fila for fila in incidentes.listar(dispositivo=nodo.nombre) if fila[&quot;estado&quot;] == &quot;abierto&quot;][:8]
+    piezas.append(html.H4(&quot;Incidentes abiertos&quot;))
+    piezas.append(_incidentes_html(relacionados) if relacionados else html.P(&quot;Ninguno.&quot;))
+    return html.Div(piezas)
+
+
+def _panel_enlace(inventario: Inventario, sondeador: Sondeador, incidentes: GestorIncidentes, seleccionado: str | None):
+    foto = sondeador.instantanea()
+    enlace = foto.enlaces.get(seleccionado or &quot;&quot;)
+    if enlace is None:
+        return html.P(&quot;Selecciona un enlace de la topología.&quot;)
+    piezas = [
+        html.H3(enlace.identificador),
+        html.P(
+            f&quot;{enlace.extremo_a.nodo} {enlace.extremo_a.interfaz} ({MARCA.get(enlace.extremo_a.estado, enlace.extremo_a.estado)})&quot;
+            f&quot; — {enlace.extremo_b.nodo} {enlace.extremo_b.interfaz} ({MARCA.get(enlace.extremo_b.estado, enlace.extremo_b.estado)})&quot;
+        ),
+        html.P(f&quot;Estado del enlace: {MARCA.get(enlace.estado, enlace.estado)} · {ALCANCE.get(enlace.alcance, enlace.alcance)}&quot;),
+        html.P(&quot;Este estado es el de los puertos, no el de la VPN.&quot;),
+        html.P(f&quot;Último cambio: {enlace.ultimo_cambio or '—'}&quot;),
+        html.P(&quot;Vigilado.&quot; if enlace.vigilado else &quot;No abre incidente: loopback, gestión o sin agente.&quot;),
+    ]
+    relacionados = [fila for fila in incidentes.listar() if fila.get(&quot;enlace&quot;) == enlace.identificador][:8]
+    piezas.append(html.H4(&quot;Incidentes del enlace&quot;))
+    piezas.append(_incidentes_html(relacionados) if relacionados else html.P(&quot;Ninguno.&quot;))
+    return html.Div(piezas)
+
+
+def crear_aplicacion(configuracion, inventario: Inventario, anotaciones: Anotaciones, sondeador: Sondeador, incidentes: GestorIncidentes) -&gt; Dash:
+    elementos, firma = construir_elementos(inventario, anotaciones)
+    firma_publicada = {&quot;valor&quot;: firma}
+    foto = sondeador.instantanea()
+    hoja = construir_hoja(inventario, anotaciones, foto.enlaces, _estados_visuales(inventario, foto))
+    opciones_nodo = [{&quot;label&quot;: &quot;Todos los dispositivos&quot;, &quot;value&quot;: &quot;todos&quot;}] + [
+        {&quot;label&quot;: nodo.nombre, &quot;value&quot;: nodo.nombre} for nodo in inventario.nodos.values()
+    ]
+    aplicacion = Dash(
+        __name__,
+        assets_folder=str(CARPETA / &quot;assets&quot;),
+        title=f&quot;NMS {inventario.nombre}&quot;,
+        update_title=None,
+    )
+    aplicacion.layout = html.Div(
+        className=&quot;pagina&quot;,
+        children=[
+            html.Header(
+                className=&quot;barra&quot;,
+                children=[
+                    html.Div(id=&quot;resumen&quot;, children=_resumen(inventario, sondeador, incidentes.contar_abiertos())),
+                    html.A(
+                        &quot;Grafana&quot;,
+                        href=configuracion.url_grafana,
+                        target=&quot;_blank&quot;,
+                        rel=&quot;noopener&quot;,
+                        className=&quot;enlace-grafana&quot;,
+                    ),
+                ],
+            ),
+            _leyenda(),
+            html.Div(
+                className=&quot;cuerpo&quot;,
+                children=[
+                    html.Div(
+                        className=&quot;mapa&quot;,
+                        children=[
+                            cito.Cytoscape(
+                                id=&quot;topologia&quot;,
+                                elements=elementos,
+                                stylesheet=hoja,
+                                layout={&quot;name&quot;: &quot;preset&quot;, &quot;fit&quot;: True, &quot;padding&quot;: 40},
+                                style={&quot;width&quot;: &quot;100%&quot;, &quot;height&quot;: &quot;70vh&quot;},
+                                minZoom=0.15,
+                                maxZoom=3.5,
+                                userZoomingEnabled=True,
+                                userPanningEnabled=True,
+                                boxSelectionEnabled=True,
+                                wheelSensitivity=0.2,
+                            )
+                        ],
+                    ),
+                    html.Aside(
+                        className=&quot;lateral&quot;,
+                        children=[
+                            html.Section(id=&quot;panel-nodo&quot;, children=_panel_nodo(inventario, sondeador, incidentes, None)),
+                            html.Section(id=&quot;panel-enlace&quot;, className=&quot;panel-enlace&quot;, children=_panel_enlace(inventario, sondeador, incidentes, None)),
+                        ],
+                    ),
+                ],
+            ),
+            html.Section(
+                className=&quot;incidentes&quot;,
+                children=[
+                    html.H2(&quot;Incidentes&quot;),
+                    html.Div(
+                        className=&quot;filtros&quot;,
+                        children=[
+                            dcc.Dropdown(id=&quot;filtro-estado&quot;, options=[
+                                {&quot;label&quot;: &quot;Todos&quot;, &quot;value&quot;: &quot;todos&quot;},
+                                {&quot;label&quot;: &quot;Abiertos&quot;, &quot;value&quot;: &quot;abierto&quot;},
+                                {&quot;label&quot;: &quot;Recuperados&quot;, &quot;value&quot;: &quot;recuperado&quot;},
+                            ], value=&quot;todos&quot;, clearable=False),
+                            dcc.Dropdown(id=&quot;filtro-dispositivo&quot;, options=opciones_nodo, value=&quot;todos&quot;, clearable=False),
+                        ],
+                    ),
+                    html.Div(id=&quot;tabla-incidentes&quot;, children=_incidentes_html(incidentes.listar())),
+                ],
+            ),
+            dcc.Interval(id=&quot;reloj&quot;, interval=int(configuracion.intervalo * 1000), n_intervals=0),
+            dcc.Store(id=&quot;seleccion&quot;),
+        ],
+    )
+
+    @aplicacion.callback(
+        Output(&quot;seleccion&quot;, &quot;data&quot;),
+        Input(&quot;topologia&quot;, &quot;tapNodeData&quot;),
+        Input(&quot;topologia&quot;, &quot;tapEdgeData&quot;),
+        prevent_initial_call=True,
+    )
+    def seleccionar(nodo, enlace):
+        prop = ctx.triggered[0][&quot;prop_id&quot;] if ctx.triggered else &quot;&quot;
+        if prop.endswith(&quot;tapNodeData&quot;) and nodo and nodo.get(&quot;id&quot;):
+            return {&quot;tipo&quot;: &quot;nodo&quot;, &quot;id&quot;: nodo[&quot;id&quot;]}
+        if prop.endswith(&quot;tapEdgeData&quot;) and enlace and enlace.get(&quot;id&quot;):
+            return {&quot;tipo&quot;: &quot;enlace&quot;, &quot;id&quot;: enlace[&quot;id&quot;]}
+        return no_update
+
+    @aplicacion.callback(
+        Output(&quot;topologia&quot;, &quot;elements&quot;),
+        Output(&quot;topologia&quot;, &quot;stylesheet&quot;),
+        Output(&quot;resumen&quot;, &quot;children&quot;),
+        Output(&quot;panel-nodo&quot;, &quot;children&quot;),
+        Output(&quot;panel-enlace&quot;, &quot;children&quot;),
+        Output(&quot;tabla-incidentes&quot;, &quot;children&quot;),
+        Input(&quot;reloj&quot;, &quot;n_intervals&quot;),
+        Input(&quot;seleccion&quot;, &quot;data&quot;),
+        Input(&quot;filtro-estado&quot;, &quot;value&quot;),
+        Input(&quot;filtro-dispositivo&quot;, &quot;value&quot;),
+    )
+    def refrescar(_n, seleccion, filtro_estado, filtro_dispositivo):
+        foto = sondeador.instantanea()
+        nuevos, firma = construir_elementos(inventario, anotaciones)
+        salida_elementos = no_update
+        if firma != firma_publicada[&quot;valor&quot;]:
+            firma_publicada[&quot;valor&quot;] = firma
+            salida_elementos = nuevos
+        hoja_nueva = construir_hoja(inventario, anotaciones, foto.enlaces, _estados_visuales(inventario, foto))
+        seleccionado = (seleccion or {}).get(&quot;id&quot;)
+        tipo = (seleccion or {}).get(&quot;tipo&quot;)
+        return (
+            salida_elementos,
+            hoja_nueva,
+            _resumen(inventario, sondeador, incidentes.contar_abiertos()),
+            _panel_nodo(inventario, sondeador, incidentes, seleccionado if tipo == &quot;nodo&quot; else None),
+            _panel_enlace(inventario, sondeador, incidentes, seleccionado if tipo == &quot;enlace&quot; else None),
+            _incidentes_html(incidentes.listar(filtro_estado, filtro_dispositivo)),
+        )
+
+    return aplicacion
+
+
+def _estados_visuales(inventario: Inventario, foto) -&gt; dict[str, str]:
+    estados = {}
+    for nombre, nodo in inventario.nodos.items():
+        if not nodo.admite_snmp:
+            continue
+        muestra = foto.nodos.get(nombre)
+        if muestra is None:
+            estados[nombre] = &quot;UNKNOWN&quot;
+        elif not muestra.alcanzable:
+            estados[nombre] = &quot;UNREACHABLE&quot;
+        else:
+            estados[nombre] = _estado_nodo(foto, nombre)
+    return estados
+
+
+def _estado_nodo(foto, nombre: str) -&gt; str:
+    &quot;&quot;&quot;El color del nodo resume sus puertos vigilados, no sustituye el panel.&quot;&quot;&quot;
+    estados = []
+    for enlace in foto.enlaces.values():
+        for extremo in (enlace.extremo_a, enlace.extremo_b):
+            if extremo.nodo == nombre and extremo.tiene_snmp:
+                estados.append(extremo.estado)
+    if not estados:
+        return &quot;UNKNOWN&quot;
+    if any(estado == &quot;DOWN&quot; for estado in estados):
+        return &quot;DOWN&quot;
+    if any(estado == &quot;ADMIN_DOWN&quot; for estado in estados):
+        return &quot;ADMIN_DOWN&quot;
+    if any(estado == &quot;DEGRADED&quot; for estado in estados):
+        return &quot;DEGRADED&quot;
+    if all(estado == &quot;UP&quot; for estado in estados):
+        return &quot;UP&quot;
+    if any(estado == &quot;UNREACHABLE&quot; for estado in estados):
+        return &quot;UNREACHABLE&quot;
+    return &quot;UNKNOWN&quot;
+
+
+def main() -&gt; None:
+    logging.basicConfig(level=logging.INFO, format=&quot;%(asctime)s %(levelname)s %(name)s %(message)s&quot;)
+    configuracion = cargar_configuracion()
+    REGISTRO.info(&quot;Arranque %s&quot;, configuracion.texto_publico())
+    inventario = cargar_inventario(configuracion.ruta_topologia, configuracion.ruta_despliegue)
+    anotaciones = cargar_anotaciones(configuracion.ruta_anotaciones)
+    base = BaseDatos(configuracion.ruta_sqlite)
+    notificador = crear_notificador(configuracion)
+    incidentes = GestorIncidentes(base, notificador, configuracion.muestras_incidente)
+    snmp = GestorSnmp(
+        configuracion.comunidad_snmp,
+        configuracion.puerto_snmp,
+        configuracion.timeout_snmp,
+        configuracion.reintentos_snmp,
+        configuracion.cache_indices_segundos,
+    )
+    sondeador = Sondeador(
+        inventario,
+        snmp,
+        incidentes,
+        configuracion.intervalo,
+        configuracion.concurrencia,
+    )
+    sondeador.iniciar()
+    aplicacion = crear_aplicacion(configuracion, inventario, anotaciones, sondeador, incidentes)
+    try:
+        aplicacion.run(host=configuracion.host, port=configuracion.puerto, debug=False, use_reloader=False)
+    finally:
+        sondeador.detener()
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<h4 id="nmsrequirementstxt"><code>nms/requirements.txt</code></h4>
+<pre><code class="language-text">dash==2.18.2
+dash-cytoscape==1.0.2
+pysnmp==7.1.35
+pyasn1==0.6.5
+PyYAML==6.0.4
+python-dotenv==1.2.4
+twilio==9.14.0
+pytest==9.2.0
+</code></pre>
+<h4 id="nmsdockerfile"><code>nms/Dockerfile</code></h4>
+<pre><code class="language-dockerfile"># pysnmp y twilio traen ruedas para glibc. En Alpine suelen pedir compilador.
+FROM python:3.12-slim
+
+WORKDIR /opt/nms
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+
+EXPOSE 8050
+CMD [&quot;python&quot;, &quot;-u&quot;, &quot;app.py&quot;]
+</code></pre>
+<h4 id="nmscomposeyml"><code>nms/compose.yml</code></h4>
+<pre><code class="language-yaml"># El servicio se une a la red de gestión del laboratorio. No monta docker.sock.
+# Las variables de .env son opcionales; las de environment fijan rutas del contenedor
+# y pisan un NMS_TOPOLOGIA relativo pensado para correr en el host.
+
+name: mpls-nos-nms
+
+services:
+  nms:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mpls-nos-nms:local
+    restart: unless-stopped
+    ports:
+      - &quot;127.0.0.1:8050:8050&quot;
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NMS_HOST: 0.0.0.0
+      NMS_PUERTO: &quot;8050&quot;
+      NMS_TOPOLOGIA: /topologia/mpls-nos.clab.yml
+      NMS_ANOTACIONES: /topologia/mpls-nos.clab.yml.annotations.json
+      NMS_SQLITE: /opt/nms/datos/nms.sqlite
+    volumes:
+      - ../mpls-nos.clab.yml:/topologia/mpls-nos.clab.yml:ro
+      - ../mpls-nos.clab.yml.annotations.json:/topologia/mpls-nos.clab.yml.annotations.json:ro
+      - ./datos:/opt/nms/datos
+    networks:
+      - gestion
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen(&quot;http://127.0.0.1:8050/&quot;, timeout=3)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+networks:
+  gestion:
+    external: true
+    name: mpls-nos-mgmt
+</code></pre>
+<h4 id="nmsenvexample"><code>nms/.env.example</code></h4>
+<pre><code class="language-bash"># Copia este archivo a nms/.env. No pongas secretos en el ejemplo.
+
+NMS_INTERVALO=5
+NMS_CONCURRENCIA=8
+NMS_SNMP_TIMEOUT=2
+NMS_SNMP_REINTENTOS=1
+NMS_MUESTRAS_INCIDENTE=3
+NMS_HOST=0.0.0.0
+NMS_PUERTO=8050
+NMS_COMUNIDAD_SNMP=mpls-ro
+NMS_SNMP_PUERTO=161
+NMS_GRAFANA_URL=http://127.0.0.1:3001
+NMS_TOPOLOGIA=../mpls-nos.clab.yml
+NMS_ANOTACIONES=../mpls-nos.clab.yml.annotations.json
+# Opcional. Distingue declarado de desplegado. No es la fuente de los enlaces.
+# NMS_TOPOLOGY_DATA=../clab-mpls-nos/topology-data.json
+NMS_SQLITE=datos/nms.sqlite
+NMS_CACHE_INDICES=60
+NMS_NOTIFICACION_REINTENTOS=2
+
+# Solo el valor true envía WhatsApp. Cualquier otro valor queda en modo prueba.
+WHATSAPP_ENABLED=false
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_WHATSAPP_FROM=
+TWILIO_WHATSAPP_TO=
+</code></pre>
+<h4 id="nmsdockerignore"><code>nms/.dockerignore</code></h4>
+<pre><code class="language-text">.env
+datos
+__pycache__
+.pytest_cache
+*.pyc
+</code></pre>
+<h2 id="anexo-b-fragmentos-rsc-nuevos">Anexo B. Fragmentos .rsc nuevos</h2>
+<h3 id="snmp-dhcp-y-nat">SNMP, DHCP y NAT</h3>
+<h4 id="configssnmpagentersc"><code>configs/snmp/agente.rsc</code></h4>
+<pre><code class="language-text"># SNMPv2c de solo lectura para el laboratorio.
+# SNMPv3 con authPriv es la opción de producción: autenticación y cifrado
+# por usuario, sin comunidad en claro. Este laboratorio no lo configura.
+# RouterOS 7.24.5 no lista snmp en /ip service. El agente queda en la VRF
+# mgmt, la comunidad solo acepta 172.20.22.0/24 y no tiene escritura.
+# La regla de input cierra el UDP 161 que pudiera llegar por otra VRF.
+/snmp set enabled=yes vrf=mgmt
+/snmp community add name=mpls-ro addresses=172.20.22.0/24 security=none read-access=yes write-access=no
+/snmp community disable [find where name=public]
+/ip firewall filter add chain=input action=drop protocol=udp dst-port=161 src-address=!172.20.22.0/24 comment=snmp-solo-gestion
+</code></pre>
+<h4 id="configsdhcpce1rsc"><code>configs/dhcp/ce1.rsc</code></h4>
+<pre><code class="language-text"># DHCP de la sucursal A, solo en ether3. El pool no incluye la reserva.
+/ip pool add name=lan-clientes ranges=10.10.10.100-10.10.10.200
+/ip dhcp-server add name=lan interface=ether3 address-pool=lan-clientes lease-time=10m authoritative=yes disabled=no
+/ip dhcp-server network add address=10.10.10.0/24 gateway=10.10.10.1 dns-server=10.10.10.1
+/ip dhcp-server lease add address=10.10.10.10 mac-address=02:10:10:00:00:0a server=lan comment=pc-a
+</code></pre>
+<h4 id="configsdhcpce2rsc"><code>configs/dhcp/ce2.rsc</code></h4>
+<pre><code class="language-text"># DHCP del centro de datos A, solo en ether3.
+/ip pool add name=lan-clientes ranges=10.20.20.100-10.20.20.200
+/ip dhcp-server add name=lan interface=ether3 address-pool=lan-clientes lease-time=10m authoritative=yes disabled=no
+/ip dhcp-server network add address=10.20.20.0/24 gateway=10.20.20.1 dns-server=10.20.20.1
+/ip dhcp-server lease add address=10.20.20.10 mac-address=02:20:20:00:00:0a server=lan comment=srv-a
+</code></pre>
+<h4 id="configsdhcpce-b1rsc"><code>configs/dhcp/ce-b1.rsc</code></h4>
+<pre><code class="language-text"># DHCP de la sucursal B, solo en ether3. Misma LAN que A, otro dominio L2.
+/ip pool add name=lan-clientes ranges=10.10.10.100-10.10.10.200
+/ip dhcp-server add name=lan interface=ether3 address-pool=lan-clientes lease-time=10m authoritative=yes disabled=no
+/ip dhcp-server network add address=10.10.10.0/24 gateway=10.10.10.1 dns-server=10.10.10.1
+/ip dhcp-server lease add address=10.10.10.10 mac-address=02:10:10:00:00:0b server=lan comment=pc-b
+</code></pre>
+<h4 id="configsdhcpce-b2rsc"><code>configs/dhcp/ce-b2.rsc</code></h4>
+<pre><code class="language-text"># DHCP del centro de datos B, solo en ether3. El /32 de srv-b no sale de aquí.
+/ip pool add name=lan-clientes ranges=10.20.20.100-10.20.20.200
+/ip dhcp-server add name=lan interface=ether3 address-pool=lan-clientes lease-time=10m authoritative=yes disabled=no
+/ip dhcp-server network add address=10.20.20.0/24 gateway=10.20.20.1 dns-server=10.20.20.1
+/ip dhcp-server lease add address=10.20.20.10 mac-address=02:20:20:00:00:0b server=lan comment=srv-b
+</code></pre>
+<h4 id="configsnatce1rsc"><code>configs/nat/ce1.rsc</code></h4>
+<pre><code class="language-text"># Documentación 203.0.113.0/24 hacia inet. Sin ruta por defecto.
+# El filtro hacia-pe sigue rechazando todo lo que no es 10.10.10.0/24.
+/ip address add address=203.0.113.1/24 interface=ether4 network=203.0.113.0
+/ip firewall nat add chain=srcnat action=masquerade out-interface=ether4 src-address=10.10.10.0/24 comment=sucursal-a-inet
+</code></pre>
+<h4 id="configsnatce-b1rsc"><code>configs/nat/ce-b1.rsc</code></h4>
+<pre><code class="language-text"># Documentación 198.51.100.0/24 hacia inet. Sin ruta por defecto.
+# El filtro hacia-pe sigue rechazando todo lo que no es 10.10.10.0/24.
+/ip address add address=198.51.100.1/24 interface=ether4 network=198.51.100.0
+/ip firewall nat add chain=srcnat action=masquerade out-interface=ether4 src-address=10.10.10.0/24 comment=sucursal-b-inet
+</code></pre>
+</body></html>

@@ -57,7 +57,7 @@ ESPERA_CAIDA=35 bash scripts/simular-falla-pe1-ether3.sh
 
 El registro del incidente no depende de que el aviso salga. El texto sigue siendo el de la alerta MPLS: identificador, dispositivo, interfaz, enlace, estado, detección SNMP y hora; en la recuperación, también la duración.
 
-El canal de la entrega es WhatsApp por CallMeBot. CallMeBot sí respondió. Faltan la apikey y el teléfono en `nms/.env` (`CALLMEBOT_APIKEY` y `CALLMEBOT_PHONE`). Hasta que esas dos variables estén rellenas, el NMS no llama a CallMeBot y no marca el aviso como entregado. WAP-01 no se marca como enviado: sigue pendiente.
+El canal de la entrega es WhatsApp por CallMeBot. Con `CALLMEBOT_APIKEY` y `CALLMEBOT_PHONE` en `nms/.env`, una falla confirmada de un enlace abre el incidente y envía el aviso. El 8 de diciembre la baja de `pe1 ether3` dejó los dos avisos del incidente 2 como entregados.
 
 El orden es: CallMeBot, si `WHATSAPP_ENABLED=true` y el proveedor es `callmebot` (o el proveedor está vacío y hay apikey y teléfono); si no, Meta, si está configurado; si no, Twilio, si está configurado; si no, Telegram, si está configurado; si no, modo prueba.
 

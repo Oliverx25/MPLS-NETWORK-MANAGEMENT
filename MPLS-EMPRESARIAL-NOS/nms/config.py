@@ -24,6 +24,15 @@ def _texto(entorno: dict[str, str], clave: str, defecto: str) -> str:
     return str(bruto).strip()
 
 
+def _primero(entorno: dict[str, str], claves: tuple[str, ...], defecto: str = "") -> str:
+    """Primera variable no vacía. Las nuevas tienen prioridad sobre los alias."""
+    for clave in claves:
+        valor = _texto(entorno, clave, "")
+        if valor:
+            return valor
+    return defecto
+
+
 def _entero(entorno: dict[str, str], clave: str, defecto: int) -> int:
     bruto = entorno.get(clave)
     if bruto is None or str(bruto).strip() == "":
@@ -56,6 +65,8 @@ class Configuracion:
     host: str
     comunidad_snmp: str
     puerto_snmp: int
+    ros_usuario: str
+    ros_clave: str
     url_grafana: str
     whatsapp_habilitado: bool
     whatsapp_proveedor: str
@@ -64,6 +75,8 @@ class Configuracion:
     meta_token: str
     meta_phone_number_id: str
     meta_hacia: str
+    meta_version: str
+    meta_waba_id: str
     twilio_sid: str
     twilio_token: str
     twilio_desde: str
@@ -85,14 +98,32 @@ class Configuracion:
         return bool(self.telegram_token and self.telegram_chat_id)
 
     def meta_listo(self) -> bool:
-        return bool(self.meta_token and self.meta_phone_number_id and self.meta_hacia)
+        return bool(self.meta_token and self.meta_phone_number_id and self.meta_hacia and self.meta_version)
+
+    def claves_meta_faltantes(self) -> str:
+        """Nombres de variables, nunca sus valores."""
+        faltan = []
+        if not self.meta_token:
+            faltan.append("META_ACCESS_TOKEN")
+        if not self.meta_phone_number_id:
+            faltan.append("META_PHONE_NUMBER_ID")
+        if not self.meta_hacia:
+            faltan.append("META_WHATSAPP_TO")
+        if not self.meta_version:
+            faltan.append("META_API_VERSION")
+        return ", ".join(faltan)
 
     def callmebot_listo(self) -> bool:
         digitos = "".join(caracter for caracter in self.callmebot_phone if caracter.isdigit())
         return bool(self.callmebot_apikey and digitos)
 
     def canal_resuelto(self) -> str:
-        """callmebot, meta, twilio, telegram, sin_credenciales o modo_prueba. Sin secretos."""
+        """callmebot, meta, twilio, telegram, sin_credenciales o modo_prueba.
+
+        Si WHATSAPP_PROVIDER está vacío se conserva el comportamiento anterior:
+        CallMeBot cuando hay apikey y teléfono. Con el proveedor meta no hay
+        respaldo automático a CallMeBot ni a Twilio. Sin secretos.
+        """
         proveedor = self.whatsapp_proveedor
         if self.whatsapp_habilitado and (
             proveedor == "callmebot" or (proveedor in ("", "callmebot") and self.callmebot_listo())
@@ -115,10 +146,14 @@ class Configuracion:
         """Resumen sin comunidad SNMP, apikey, teléfono, tokens ni credenciales."""
         aviso = "si" if self.whatsapp_habilitado else "no"
         telegram = "si" if self.telegram_habilitado else "no"
+        canal = self.canal_resuelto()
+        meta = ""
+        if self.whatsapp_proveedor == "meta" or canal == "meta":
+            meta = f" meta_api={self.meta_version or 'sin_version'}"
         return (
             f"intervalo={self.intervalo}s concurrencia={self.concurrencia} "
             f"host={self.host} puerto={self.puerto} whatsapp={aviso} "
-            f"canal={self.canal_resuelto()} telegram={telegram} "
+            f"canal={canal}{meta} telegram={telegram} "
             f"grafana={self.url_grafana}"
         )
 
@@ -145,14 +180,20 @@ def cargar_configuracion(entorno: dict[str, str] | None = None) -> Configuracion
         host=_texto(entorno, "NMS_HOST", "0.0.0.0"),
         comunidad_snmp=_texto(entorno, "NMS_COMUNIDAD_SNMP", "mpls-ro"),
         puerto_snmp=_entero(entorno, "NMS_SNMP_PUERTO", 161),
+        ros_usuario=_texto(entorno, "ROS_USUARIO", "admin"),
+        ros_clave=_texto(entorno, "ROS_CLAVE", "admin"),
         url_grafana=_texto(entorno, "NMS_GRAFANA_URL", "http://127.0.0.1:3001"),
         whatsapp_habilitado=whatsapp,
         whatsapp_proveedor=proveedor,
         callmebot_apikey=_texto(entorno, "CALLMEBOT_APIKEY", ""),
         callmebot_phone=_texto(entorno, "CALLMEBOT_PHONE", ""),
-        meta_token=_texto(entorno, "META_WHATSAPP_TOKEN", ""),
-        meta_phone_number_id=_texto(entorno, "META_WHATSAPP_PHONE_NUMBER_ID", ""),
+        meta_token=_primero(entorno, ("META_ACCESS_TOKEN", "META_WHATSAPP_TOKEN")),
+        meta_phone_number_id=_primero(
+            entorno, ("META_PHONE_NUMBER_ID", "META_WHATSAPP_PHONE_NUMBER_ID")
+        ),
         meta_hacia=_texto(entorno, "META_WHATSAPP_TO", ""),
+        meta_version=_texto(entorno, "META_API_VERSION", "v21.0"),
+        meta_waba_id=_texto(entorno, "META_WABA_ID", ""),
         twilio_sid=_texto(entorno, "TWILIO_ACCOUNT_SID", ""),
         twilio_token=_texto(entorno, "TWILIO_AUTH_TOKEN", ""),
         twilio_desde=_texto(entorno, "TWILIO_WHATSAPP_FROM", ""),

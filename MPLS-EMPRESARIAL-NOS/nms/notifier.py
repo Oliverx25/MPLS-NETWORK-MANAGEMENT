@@ -1,27 +1,34 @@
 """Avisos desacoplados del gestor de incidentes.
 
-El canal de la entrega es WhatsApp por CallMeBot.
-Orden: CallMeBot, si WhatsApp está habilitado y el proveedor es callmebot,
-o si hay apikey y teléfono y el proveedor está vacío o es callmebot; si no,
-Meta, si está configurado; si no, Twilio, si está configurado; si no,
-Telegram; si no, modo prueba. El modo prueba no marca entregado.
+El proveedor activo sale de WHATSAPP_PROVIDER. Si esa variable está vacía se
+conserva el orden anterior: CallMeBot cuando hay apikey y teléfono; si no,
+Meta; si no, Twilio; si no, Telegram; si no, modo prueba. Con
+WHATSAPP_PROVIDER=meta no hay respaldo automático a CallMeBot.
+Si WHATSAPP_ENABLED no es true, no se envía. El modo prueba no marca entregado.
 
-CallMeBot marca entregado solo con HTTP 200 y un cuerpo que, en minúsculas,
+CallMeBot marca entregado con un código 2xx y un cuerpo que, en minúsculas,
 contiene «message sent», «message queued» o «queued», y no dice error.
-Meta marca entregado solo con HTTP 200 y messages[0].id. Twilio solo si el
-estado consultado es delivered o read. Telegram solo si ok es true y hay
-message_id.
+El 210 es la cola del propio CallMeBot: el mensaje quedó aceptado.
+Meta, con HTTP 200 y messages[0].id, guarda el wamid y clasifica la solicitud
+como aceptada. Eso no es la entrega al teléfono. Twilio solo si el estado
+consultado es delivered o read. Telegram solo si ok es true y hay message_id.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import re
+import socket
+import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+
+from alertas import LECTURA, TITULO, nivel_de_alerta, resumen_alerta
 
 REGISTRO = logging.getLogger("nms.aviso")
 
@@ -35,6 +42,14 @@ class ResultadoAviso:
     estado_solicitud: str
     error: str | None
     clasificacion: str
+    codigo_http: int | None = None
+
+
+def _etiqueta_incidente(identificador: int | str) -> str:
+    texto = str(identificador).strip()
+    if texto.upper().startswith("INC-"):
+        return texto
+    return f"INC-{texto}"
 
 
 def formatear_mensaje(
@@ -47,20 +62,34 @@ def formatear_mensaje(
     estado: str,
     marca_tiempo: str,
     duracion: str | None = None,
+    severidad: str | None = None,
+    tipo: str | None = None,
 ) -> str:
-    titulo = "RECUPERACIÓN" if fase == "recuperacion" else "INCIDENTE"
+    """Texto del aviso con el marcado nativo de WhatsApp.
+
+    Los valores salen del incidente. La severidad es la clasificación que
+    el gestor ya produce.
+    """
+    nivel = nivel_de_alerta(fase, severidad, tipo, estado)
+    if fase == "recuperacion":
+        encabezado = "✅ *SERVICIO RESTABLECIDO*"
+    else:
+        encabezado = "🚨 *ALERTA DE RED MPLS*"
     lineas = [
-        f"NMS mpls-nos · {titulo}",
-        f"Identificador: {identificador}",
-        f"Dispositivo: {dispositivo or '—'}",
-        f"Interfaz: {interfaz or '—'}",
-        f"Enlace: {enlace or '—'}",
-        f"Estado: {estado}",
-        "Detección: SNMP",
-        f"Hora: {marca_tiempo}",
+        encabezado,
+        resumen_alerta(fase, severidad, tipo, estado),
+        f"*Incidente:* {_etiqueta_incidente(identificador)}",
+        f"*Dispositivo:* {dispositivo or '—'}",
+        f"*Interfaz:* {interfaz or '—'}",
+        f"*Enlace:* {enlace or '—'}",
+        f"*Estado:* {LECTURA.get(estado, estado)}",
+        f"*Severidad:* {TITULO[nivel]}",
+        "*Detección:* SNMP",
+        f"*Fecha:* {marca_tiempo}",
     ]
     if fase == "recuperacion":
-        lineas.append(f"Duración: {duracion or '—'}")
+        lineas.append(f"*Duración:* {duracion or '—'}")
+    lineas.append("NMS | MPLS Enterprise")
     return "\n".join(lineas)
 
 
@@ -259,41 +288,134 @@ class NotificadorTelegram:
         REGISTRO.warning("aviso Telegram no entregado: %s", mensaje)
 
 
+class ErrorConexion(Exception):
+    """La conexión no se estableció. Un reintento limitado no duplica el mensaje."""
+
+
+class ErrorLectura(Exception):
+    """La petición pudo haber salido. No se reintenta."""
+
+
+def intercambiar_https(
+    host: str,
+    ruta: str,
+    carga: bytes,
+    encabezados: dict[str, str],
+    timeout_conexion: float,
+    timeout_lectura: float,
+) -> tuple[int, str]:
+    """POST HTTPS. El timeout de conexión y el de lectura van separados."""
+    crudo = None
+    try:
+        crudo = socket.create_connection((host, 443), timeout=timeout_conexion)
+        crudo.settimeout(timeout_lectura)
+        seguro = ssl.create_default_context().wrap_socket(crudo, server_hostname=host)
+        seguro.settimeout(timeout_lectura)
+    except TimeoutError:
+        if crudo is not None:
+            crudo.close()
+        raise ErrorConexion("timeout de conexion")
+    except OSError:
+        if crudo is not None:
+            crudo.close()
+        raise ErrorConexion("conexion no establecida")
+
+    conexion = http.client.HTTPSConnection(host, 443, timeout=timeout_lectura)
+    conexion.sock = seguro
+    try:
+        conexion.request("POST", ruta, body=carga, headers=encabezados)
+        respuesta = conexion.getresponse()
+        datos = respuesta.read()
+        return int(respuesta.status), datos.decode("utf-8", errors="replace")
+    except TimeoutError:
+        raise ErrorLectura("timeout de lectura")
+    except (http.client.HTTPException, OSError):
+        raise ErrorLectura("respuesta incompleta")
+    finally:
+        conexion.close()
+
+
 class NotificadorWhatsAppMeta:
-    """POST de texto libre a la Cloud API. No registra token, identificador ni URL."""
+    """POST de texto libre a la Cloud API. No registra token, identificador ni URL.
 
-    _VERSION = "v21.0"
+    HTTP 200 con wamid es solicitud aceptada, no entrega al teléfono.
+    Reintenta solo 5xx, 429 y un timeout de conexión. Un timeout de lectura
+    no se reintenta: la petición pudo haberse procesado.
+    """
 
-    def __init__(self, token: str, phone_number_id: str, destino: str, reintentos: int = 2) -> None:
-        self._token = token
-        self._phone_number_id = phone_number_id
+    _TIMEOUT_CONEXION = 5.0
+    _TIMEOUT_LECTURA = 10.0
+    _HOST = "graph.facebook.com"
+    _AUTH = {190, 102, 463, 467}
+    _POLITICA = {131047}
+    _DESTINO = {131026, 131030, 131021, 133010}
+    _LIMITE = {4, 17, 32, 613, 80007, 130429, 131048, 131056}
+
+    def __init__(
+        self,
+        token: str,
+        phone_number_id: str,
+        destino: str,
+        reintentos: int = 2,
+        version: str = "v21.0",
+    ) -> None:
+        self._token = (token or "").strip()
+        identificador = (phone_number_id or "").strip()
+        self._phone_number_id = identificador if identificador.isdigit() else ""
         self._destino = normalizar_destino(destino)
         self._reintentos = max(1, reintentos)
+        version_limpia = (version or "").strip()
+        self._version = version_limpia if re.fullmatch(r"v\d+\.\d+", version_limpia) else ""
+
+    def _listo(self) -> bool:
+        return bool(self._token and self._phone_number_id and self._destino and self._version)
 
     def enviar(self, texto: str) -> ResultadoAviso:
-        if not self._destino:
-            self._registrar_error("destino vacio")
-            return ResultadoAviso(False, None, "fallo", "destino vacio", "fallo")
+        if not self._listo():
+            self._registrar_config()
+            return ResultadoAviso(
+                False, None, "configuracion", "credenciales incompletas", "configuracion"
+            )
         ultimo = "sin intento"
-        for _ in range(self._reintentos):
+        clase = "fallo"
+        codigo_http: int | None = None
+        codigo_error = None
+        traza = None
+        intento = 0
+        while intento < self._reintentos:
+            intento += 1
             try:
-                codigo, cuerpo = self._post(texto)
-            except Exception:
-                ultimo = "HTTP sin respuesta"
+                codigo_http, cuerpo = self._post(texto)
+            except ErrorLectura as exc:
+                detalle = self._ocultar(str(exc)) or "timeout de lectura"
+                self._registrar(None, None, None, "timeout_lectura", detalle)
+                return ResultadoAviso(False, None, "timeout_lectura", detalle, "timeout_lectura")
+            except ErrorConexion as exc:
+                ultimo = self._ocultar(str(exc)) or "timeout de conexion"
+                clase = "timeout_conexion"
+                codigo_http = None
+                codigo_error = None
+                traza = None
+                if intento >= self._reintentos:
+                    break
+                self._pausa(intento)
                 continue
-            if codigo == 200:
-                return self._interpretar(cuerpo)
-            ultimo = self._error_http(codigo, cuerpo)
-            if codigo < 500:
+            except Exception:
+                ultimo = "error de transporte"
+                clase = "fallo"
                 break
-        self._registrar_error(ultimo)
-        return ResultadoAviso(
-            entregado=False,
-            sid=None,
-            estado_solicitud="fallo",
-            error=ultimo,
-            clasificacion="fallo",
-        )
+            if codigo_http == 200:
+                return self._interpretar(cuerpo, codigo_http)
+            ultimo, codigo_error, traza = self._detalle(codigo_http, cuerpo)
+            clase, reintentar = self._clasificar(codigo_http, codigo_error, ultimo)
+            if not reintentar or intento >= self._reintentos:
+                break
+            self._pausa(intento)
+        self._registrar(codigo_http, codigo_error, traza, clase, ultimo)
+        return ResultadoAviso(False, None, clase, ultimo, clase, codigo_http)
+
+    def _pausa(self, intento: int) -> None:
+        time.sleep(min(2.0, 0.4 * (2 ** max(0, intento - 1))))
 
     def _post(self, texto: str) -> tuple[int, str]:
         carga = json.dumps(
@@ -306,44 +428,26 @@ class NotificadorWhatsAppMeta:
             },
             ensure_ascii=False,
         ).encode("utf-8")
-        peticion = urllib.request.Request(
-            f"https://graph.facebook.com/{self._VERSION}/{self._phone_number_id}/messages",
-            data=carga,
-            headers={
+        return intercambiar_https(
+            self._HOST,
+            f"/{self._version}/{self._phone_number_id}/messages",
+            carga,
+            {
                 "Authorization": f"Bearer {self._token}",
                 "Content-Type": "application/json",
             },
-            method="POST",
+            self._TIMEOUT_CONEXION,
+            self._TIMEOUT_LECTURA,
         )
-        try:
-            with urllib.request.urlopen(peticion, timeout=10) as respuesta:
-                cuerpo = respuesta.read().decode("utf-8", errors="replace")
-                codigo = getattr(respuesta, "status", None) or respuesta.getcode()
-                return int(codigo), cuerpo
-        except urllib.error.HTTPError as exc:
-            crudo = exc.read() if exc.fp is not None else b""
-            cuerpo = crudo.decode("utf-8", errors="replace")
-            return int(exc.code), cuerpo
 
-    def _interpretar(self, cuerpo: str) -> ResultadoAviso:
+    def _interpretar(self, cuerpo: str, codigo: int) -> ResultadoAviso:
         identificador = self._id_mensaje(cuerpo)
         if identificador:
-            return ResultadoAviso(
-                entregado=True,
-                sid=identificador,
-                estado_solicitud="entregado",
-                error=None,
-                clasificacion="entregado",
-            )
-        mensaje = self._error_http(200, cuerpo)
-        self._registrar_error(mensaje)
-        return ResultadoAviso(
-            entregado=False,
-            sid=None,
-            estado_solicitud="solicitado",
-            error=mensaje,
-            clasificacion="solicitado",
-        )
+            REGISTRO.info("Meta aceptó la solicitud HTTP %s", codigo)
+            return ResultadoAviso(False, identificador, "aceptada", None, "aceptada", codigo)
+        detalle, codigo_error, traza = self._detalle(codigo, cuerpo)
+        self._registrar(codigo, codigo_error, traza, "inesperada", detalle)
+        return ResultadoAviso(False, None, "inesperada", detalle, "inesperada", codigo)
 
     def _id_mensaje(self, cuerpo: str) -> str | None:
         try:
@@ -358,9 +462,10 @@ class NotificadorWhatsAppMeta:
             return None
         return str(identificador)
 
-    def _error_http(self, codigo: int, cuerpo: str) -> str:
+    def _detalle(self, codigo: int, cuerpo: str) -> tuple[str, int | None, str | None]:
         texto = "sin mensaje"
         codigo_error = None
+        fbtrace = None
         try:
             datos = json.loads(cuerpo)
         except json.JSONDecodeError:
@@ -371,23 +476,70 @@ class NotificadorWhatsAppMeta:
             if isinstance(mensaje, str) and mensaje.strip():
                 texto = mensaje.strip().splitlines()[0][:180]
             if error.get("code") is not None:
-                codigo_error = error.get("code")
+                try:
+                    codigo_error = int(error.get("code"))
+                except (TypeError, ValueError):
+                    codigo_error = None
+            traza = error.get("fbtrace_id")
+            if isinstance(traza, str) and traza.strip():
+                fbtrace = traza.strip()[:80]
         texto = self._ocultar(texto)
-        if codigo_error is None:
-            return f"HTTP {codigo}: {texto}"
-        return f"HTTP {codigo}: {texto} (code {codigo_error})"
+        if fbtrace:
+            fbtrace = self._ocultar(fbtrace)
+            if fbtrace == "sin mensaje":
+                fbtrace = None
+        pieza = f"HTTP {codigo}: {texto}"
+        if codigo_error is not None:
+            pieza = f"{pieza} (code {codigo_error})"
+        if fbtrace:
+            pieza = f"{pieza} fbtrace_id={fbtrace}"
+        return self._ocultar(pieza), codigo_error, fbtrace
+
+    def _clasificar(self, http: int, codigo_error: int | None, mensaje: str) -> tuple[str, bool]:
+        bajo = (mensaje or "").lower()
+        if http == 401 or codigo_error in self._AUTH:
+            return "autenticacion", False
+        if codigo_error in self._POLITICA or "re-engagement" in bajo:
+            return "politica", False
+        if http == 429 or codigo_error in self._LIMITE:
+            return "limite", True
+        if codigo_error in self._DESTINO or ("recipient" in bajo and codigo_error not in self._LIMITE):
+            return "destinatario", False
+        if 500 <= http <= 599:
+            return "fallo", True
+        return "fallo", False
 
     def _ocultar(self, texto: str) -> str:
-        limpio = texto
+        limpio = texto or ""
         for secreto in (self._token, self._phone_number_id, self._destino):
             if secreto:
                 limpio = limpio.replace(secreto, "***")
-        if "graph.facebook.com" in limpio or "access_token" in limpio.lower():
+        if self._token and f"Bearer {self._token}" in limpio:
+            limpio = limpio.replace(f"Bearer {self._token}", "Bearer ***")
+        bajo = limpio.lower()
+        if "graph.facebook.com" in limpio or "access_token" in bajo or "authorization" in bajo:
             return "sin mensaje"
         return limpio
 
-    def _registrar_error(self, mensaje: str) -> None:
-        REGISTRO.warning("aviso WhatsApp Meta no entregado: %s", self._ocultar(mensaje))
+    def _registrar_config(self) -> None:
+        REGISTRO.error("configuración Meta incompleta; el monitoreo SNMP continúa")
+
+    def _registrar(
+        self,
+        codigo_http: int | None,
+        codigo_error: int | None,
+        fbtrace: str | None,
+        clasificacion: str,
+        detalle: str,
+    ) -> None:
+        REGISTRO.warning(
+            "aviso WhatsApp Meta no entregado: HTTP %s code=%s fbtrace_id=%s clasificacion=%s detalle=%s",
+            codigo_http if codigo_http is not None else "-",
+            codigo_error if codigo_error is not None else "-",
+            fbtrace or "-",
+            clasificacion,
+            self._ocultar(detalle),
+        )
 
 
 class NotificadorWhatsAppCallMeBot:
@@ -415,7 +567,7 @@ class NotificadorWhatsAppCallMeBot:
                 ultimo = self._error_excepcion(exc)
                 codigo_final = None
                 continue
-            if codigo == 200 and self._confirmado(cuerpo):
+            if 200 <= codigo < 300 and self._confirmado(cuerpo):
                 return ResultadoAviso(
                     entregado=True,
                     sid=self._identificador(cuerpo),
@@ -459,7 +611,7 @@ class NotificadorWhatsAppCallMeBot:
         return " ".join(self._sanear(cuerpo).split())[:80]
 
     def _clasificar(self, codigo: int | None, cuerpo: str) -> tuple[str, str]:
-        if codigo == 200 and "error" not in cuerpo.lower():
+        if codigo is not None and 200 <= codigo < 300 and "error" not in cuerpo.lower():
             return "solicitado", "solicitado"
         return "error", "error"
 
@@ -518,11 +670,16 @@ def crear_notificador(configuracion):
             reintentos=configuracion.reintentos_aviso,
         )
     if canal == "meta":
+        if not configuracion.meta_waba_id:
+            REGISTRO.warning(
+                "META_WABA_ID no está definido; el envío usa el identificador de número"
+            )
         return NotificadorWhatsAppMeta(
             configuracion.meta_token,
             configuracion.meta_phone_number_id,
             configuracion.meta_hacia,
             reintentos=configuracion.reintentos_aviso,
+            version=configuracion.meta_version,
         )
     if canal == "twilio":
         from twilio.http.http_client import TwilioHttpClient
@@ -542,5 +699,10 @@ def crear_notificador(configuracion):
             configuracion.telegram_token,
             configuracion.telegram_chat_id,
             reintentos=configuracion.reintentos_aviso,
+        )
+    if canal == "sin_credenciales" and configuracion.whatsapp_proveedor == "meta":
+        REGISTRO.error(
+            "configuración Meta incompleta (%s); el monitoreo SNMP continúa",
+            configuracion.claves_meta_faltantes() or "credenciales",
         )
     return NotificadorPrueba(canal)

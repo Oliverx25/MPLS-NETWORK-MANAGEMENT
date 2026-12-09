@@ -1,8 +1,13 @@
-# CE1, empresa A, AS 65101. La estática del /32 de B no entra en el filtro de salida.
+# CE1, sucursal de la empresa A, AS 65101.
+# ether2 es el acceso al PE. ether3 es la LAN donde pc-a pide DHCP.
+# La estática hacia 10.202.20.10/32 no se anuncia: el filtro de salida
+# solo acepta 10.10.10.0/24, así que B no se alcanza desde aquí.
 /ip address add address=192.168.1.1/31 interface=ether2 network=192.168.1.0
 /ip address add address=10.10.10.1/24 interface=ether3 network=10.10.10.0
 /ip route add dst-address=10.202.20.10/32 gateway=192.168.1.0 comment=no-anunciada
 /ip settings set rp-filter=loose
+# eBGP con PE1. Hacia el PE solo sale la LAN local. Desde el PE solo entra
+# la LAN del otro sitio de la misma empresa.
 /routing filter rule add chain=hacia-pe rule="if (dst==10.10.10.0/24) {accept} else {reject}"
 /routing filter rule add chain=desde-pe rule="if (dst==10.20.20.0/24) {accept} else {reject}"
 /routing bgp instance add name=base as=65101 router-id=10.10.10.1

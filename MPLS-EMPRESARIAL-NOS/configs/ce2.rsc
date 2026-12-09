@@ -1,7 +1,10 @@
-# CE2, empresa A, AS 65102.
+# CE2, centro de datos de la empresa A, AS 65102.
+# ether2 mira a PE2. ether3 es la LAN de srv-a. No hay salida a inet:
+# el NAT de demostración está en la sucursal.
 /ip address add address=192.168.2.1/31 interface=ether2 network=192.168.2.0
 /ip address add address=10.20.20.1/24 interface=ether3 network=10.20.20.0
 /ip settings set rp-filter=loose
+# Hacia PE2 sale 10.20.20.0/24. Desde PE2 entra la LAN de la sucursal.
 /routing filter rule add chain=hacia-pe rule="if (dst==10.20.20.0/24) {accept} else {reject}"
 /routing filter rule add chain=desde-pe rule="if (dst==10.10.10.0/24) {accept} else {reject}"
 /routing bgp instance add name=base as=65102 router-id=10.20.20.1

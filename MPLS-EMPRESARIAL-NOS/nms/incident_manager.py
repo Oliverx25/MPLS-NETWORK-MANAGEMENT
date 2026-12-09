@@ -59,7 +59,7 @@ class GestorIncidentes:
             )
         self._reintentar_pendientes()
 
-    def procesar(self, nodos: list[NodoObservado], enlaces: list[EnlaceObservado]) -> None:
+    def procesar(self, nodos: list[NodoObservado], enlaces: list[EnlaceObservado], servicios=None) -> None:
         with self._candado:
             vistos: set[str] = set()
             for nodo in nodos:
@@ -98,6 +98,20 @@ class GestorIncidentes:
                         "enlace": enlace.identificador,
                         "estado_observado": enlace.estado,
                         "detalle": _detalle(enlace),
+                    },
+                )
+            for servicio in servicios or []:
+                self._seguir(
+                    f"servicio:{servicio.identificador}",
+                    es_fallo=servicio.cortado,
+                    campos={
+                        "tipo": "servicio",
+                        "severidad": "critica",
+                        "dispositivo": servicio.nombre,
+                        "interfaz": None,
+                        "enlace": None,
+                        "estado_observado": "SIN_COMUNICACION" if servicio.cortado else "UP",
+                        "detalle": servicio.detalle,
                     },
                 )
 
@@ -147,6 +161,8 @@ class GestorIncidentes:
             aviso = {
                 **campos,
                 "estado_observado": "recuperado",
+                "severidad": (fila or {}).get("severidad") or campos.get("severidad"),
+                "tipo": (fila or {}).get("tipo") or campos.get("tipo"),
                 "dispositivo": (fila or {}).get("dispositivo") or campos.get("dispositivo"),
                 "interfaz": (fila or {}).get("interfaz") or campos.get("interfaz"),
                 "enlace": (fila or {}).get("enlace") or campos.get("enlace"),
@@ -166,6 +182,8 @@ class GestorIncidentes:
             estado=campos.get("estado_observado") or "",
             marca_tiempo=marca,
             duracion=formato_duracion(duracion) if fase == "recuperacion" else None,
+            severidad=campos.get("severidad"),
+            tipo=campos.get("tipo"),
         )
         from notifier import ResultadoAviso
 
@@ -185,6 +203,8 @@ class GestorIncidentes:
                     "interfaz": fila.get("interfaz"),
                     "enlace": fila.get("enlace"),
                     "estado_observado": fila.get("estado_observado"),
+                    "severidad": fila.get("severidad"),
+                    "tipo": fila.get("tipo"),
                 },
                 fila.get("inicio") or ahora_iso(),
                 None,

@@ -1,4 +1,6 @@
-# CE del centro de datos B, AS 65202. Anuncia la LAN y el /32.
+# CE del centro de datos B, AS 65202.
+# Anuncia 10.20.20.0/24 y el /32 10.202.20.10, que apunta a srv-b.
+# Ese /32 es la prueba de aislamiento: la empresa A no lo aprende.
 /ip address add address=192.168.12.1/31 interface=ether2 network=192.168.12.0
 /ip address add address=10.20.20.1/24 interface=ether3 network=10.20.20.0
 /ip route add dst-address=10.202.20.10/32 gateway=10.20.20.10

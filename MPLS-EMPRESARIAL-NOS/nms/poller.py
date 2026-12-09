@@ -51,9 +51,11 @@ class Instantanea:
     general: str = "sin datos"
 
 
-def _general(inventario: Inventario, nodos: dict[str, MuestraNodo], enlaces: list[EnlaceObservado], hay_muestras: bool) -> str:
+def _general(inventario: Inventario, nodos: dict[str, MuestraNodo], enlaces: list[EnlaceObservado], hay_muestras: bool, servicios=None) -> str:
     if not hay_muestras:
         return "sin datos"
+    if servicios and any(servicio.cortado for servicio in servicios):
+        return "falla"
     caida = any(enlace.vigilado and enlace.estado == "DOWN" for enlace in enlaces)
     inalcanzable = any(muestra.alcanzable is False for muestra in nodos.values())
     if caida or inalcanzable:
@@ -68,7 +70,7 @@ def _general(inventario: Inventario, nodos: dict[str, MuestraNodo], enlaces: lis
 
 
 class Sondeador:
-    def __init__(self, inventario: Inventario, snmp: GestorSnmp, incidentes: GestorIncidentes, intervalo: float, concurrencia: int) -> None:
+    def __init__(self, inventario: Inventario, snmp: GestorSnmp, incidentes: GestorIncidentes, intervalo: float, concurrencia: int, sonda=None) -> None:
         self.inventario = inventario
         self._snmp = snmp
         self._incidentes = incidentes
@@ -79,6 +81,8 @@ class Sondeador:
         self._hilo: threading.Thread | None = None
         self._cambio: dict[str, str] = {}
         self._estado_previo: dict[str, str] = {}
+        self._sonda = sonda
+        self._servicios: list = []
         self._actual = self._publicar({}, "", hay_muestras=False)
 
     def iniciar(self) -> None:
@@ -125,9 +129,10 @@ class Sondeador:
                 self._cambio[enlace.identificador] = marca
                 self._estado_previo[enlace.identificador] = enlace.estado
             enlace.ultimo_cambio = self._cambio.get(enlace.identificador)
-        self._incidentes.procesar(nodos_desde_muestras(self.inventario, muestras), enlaces)
+        servicios = self._probar_servicios(enlaces)
+        self._incidentes.procesar(nodos_desde_muestras(self.inventario, muestras), enlaces, servicios)
         self._registrar_sondeo(marca, muestras)
-        return self._publicar(muestras, marca, hay_muestras=True, enlaces=enlaces)
+        return self._publicar(muestras, marca, hay_muestras=True, enlaces=enlaces, servicios=servicios)
 
     def _registrar_sondeo(self, marca: str, muestras: dict[str, MuestraNodo]) -> None:
         """Una línea por ciclo, sin comunidad, para comprobar el sondeo real."""
@@ -151,16 +156,39 @@ class Sondeador:
     def _consultar(self, nodo, marca: str) -> MuestraNodo:
         return self._snmp.consultar(nodo, self.inventario.interfaces_de(nodo.nombre), marca)
 
-    def _publicar(self, muestras, marca: str, hay_muestras: bool, enlaces=None) -> Instantanea:
+    def servicios(self) -> list:
+        with self._candado:
+            return list(self._servicios)
+
+    def _probar_servicios(self, enlaces):
+        from servicios import SERVICIOS, evaluar_servicios
+
+        estados = {enlace.identificador: enlace.estado for enlace in enlaces}
+        pings: dict[str, bool | None] = {}
+        if self._sonda is None:
+            pings = {servicio.identificador: None for servicio in SERVICIOS}
+        else:
+            futuros = {self._grupo.submit(self._sonda, servicio): servicio for servicio in SERVICIOS}
+            for futuro in as_completed(futuros):
+                servicio = futuros[futuro]
+                try:
+                    pings[servicio.identificador] = futuro.result()
+                except Exception as exc:
+                    REGISTRO.warning("Sin sonda de %s: %s", servicio.nombre, exc)
+                    pings[servicio.identificador] = None
+        return evaluar_servicios(estados, pings)
+
+    def _publicar(self, muestras, marca: str, hay_muestras: bool, enlaces=None, servicios=None) -> Instantanea:
         if enlaces is None:
             enlaces = evaluar(self.inventario, muestras)
         instantanea = Instantanea(
             marca_tiempo=marca,
             nodos=muestras,
             enlaces={enlace.identificador: enlace for enlace in enlaces},
-            general=_general(self.inventario, muestras, enlaces, hay_muestras),
+            general=_general(self.inventario, muestras, enlaces, hay_muestras, servicios or []),
         )
         with self._candado:
+            self._servicios = list(servicios or [])
             self._actual = instantanea
         return instantanea
 

@@ -13,6 +13,9 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8050:8050"
+    # .env inyecta WHATSAPP_ENABLED, WHATSAPP_PROVIDER, META_API_VERSION,
+    # META_PHONE_NUMBER_ID, META_WABA_ID, META_ACCESS_TOKEN y META_WHATSAPP_TO.
+    # Los secretos no se copian en este archivo.
     env_file:
       - path: .env
         required: false

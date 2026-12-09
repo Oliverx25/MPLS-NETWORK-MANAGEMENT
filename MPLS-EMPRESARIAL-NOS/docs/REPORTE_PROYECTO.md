@@ -217,14 +217,14 @@ La base `nms/datos/nms.sqlite` no se versiona. En el momento de la prueba conten
 
 ## 14. Resultados
 
-El agente de los ocho CHR responde a la comunidad de laboratorio y no responde a `public`. El NMS, desde `172.20.22.3`, lee esos agentes, muestra la topología del YAML (con `inet`) y abrió y cerró un incidente de `pe1 ether3` cuando el script la deshabilitó y la restauró. DHCP entregó las cuatro reservas y la API de pedidos respondió la empresa correcta. NAT tradujo el HTTP de cada sucursal y no tradujo el ping de la VPN. El 7 de diciembre el aviso de ese incidente quedó en modo prueba, porque el sandbox de Twilio no contestó. El 8 de diciembre el canal quedó en CallMeBot. Una alerta de prueba, con el mismo texto de falla de `pe1` `ether3`, fue aceptada por la API (`entregado=true`). CallMeBot avisó que la entrega al teléfono puede tardar mientras acepta usuarios nuevos.
+El agente de los ocho CHR responde a la comunidad de laboratorio y no responde a `public`. El NMS, desde `172.20.22.3`, lee esos agentes, muestra la topología del YAML (con `inet`) y abrió y cerró un incidente de `pe1 ether3` cuando el script la deshabilitó y la restauró. DHCP entregó las cuatro reservas y la API de pedidos respondió la empresa correcta. NAT tradujo el HTTP de cada sucursal y no tradujo el ping de la VPN. El 7 de diciembre el aviso del incidente 1 quedó en modo prueba. El 8 de diciembre, con CallMeBot activo, se repitió la baja de `pe1 ether3`. SNMP volvió a ver admin y oper en `INTEGER: 2` (ifIndex 4). El incidente 2 se abrió a las 20:49:52Z y se cerró a las 20:50:37Z, 45 s. Los dos avisos, detección y recuperación, quedaron `entregado=1`. El ping de la empresa A, ya restaurado el enlace, fue 3/3.
 
 `sudo apt-get install snmp` no instaló el paquete. Las consultas de aceptación usaron Net-SNMP 5.9.5.2 dentro de un contenedor con la red del anfitrión.
 
 ## 15. Limitaciones
 
 - SNMPv3, traps y SNMP SET no están implementados.
-- Twilio y el primer intento con CallMeBot no entregaron. El 8 de diciembre CallMeBot aceptó una alerta de prueba al número activado (`521` y el celular). La clave no está en este reporte. Falta repetir la baja de `ether3` ya con ese canal, para que el incidente automático, y no solo la prueba manual, dispare el WhatsApp.
+- Twilio no contestó. El aviso que sí salió es el de CallMeBot, en el incidente automático 2. La clave no está en este reporte. CallMeBot puede tardar en mostrar el mensaje en el teléfono aunque la API ya lo haya aceptado.
 - La renovación DHCP capturada se forzó con `SIGUSR1`. El T1 espontáneo de 300 s no se esperó.
 - El paquete `snmp` del anfitrión no está instalado, porque `sudo` pide contraseña.
 - El mapa de Grafana no incluye `inet`: no se regeneró. El health de Grafana sí respondió (OBS-01, parcial).
@@ -236,7 +236,7 @@ El agente de los ocho CHR responde a la comunidad de laboratorio y no responde a
 
 La L3VPN que ya estaba desplegada admite un sondeo SNMP de solo lectura sin cambiar las LAN ni la gestión, y sin tocar el laboratorio FRR. DHCP con reserva conserva las direcciones que la aplicación y Grafana esperan, y el DORA queda capturado. La traducción de la sucursal se queda en el CE: el contador de la regla se mueve con el HTTP hacia `inet` y no con el ping que cruza la VPN.
 
-El NMS distingue el inventario declarado del estado medido, confirma la falla con tres muestras y guarda el incidente aunque el mensajero esté en modo prueba. Eso se observó el 2026-12-07 con `pe1 ether3`: el incidente 1 duró 35 s y `ether3` volvió a operar. CallMeBot aceptó el aviso de prueba el 8 de diciembre. Siguen pendientes la baja automática de `ether3` con ese canal ya activo, la renovación DHCP al T1 de cinco minutos y el paquete `snmp` del anfitrión. El detalle está en `docs/MATRIZ_PRUEBAS.md`.
+El NMS distingue el inventario declarado del estado medido, confirma la falla con tres muestras y guarda el incidente aunque el mensajero esté en modo prueba. Eso se observó el 2026-12-07 con `pe1 ether3`: el incidente 1 duró 35 s y `ether3` volvió a operar. El 8 de diciembre el incidente 2 repitió esa baja con CallMeBot ya activo: los dos avisos quedaron entregados y el enlace volvió. Siguen pendientes la renovación DHCP al T1 de cinco minutos y el paquete `snmp` del anfitrión. El detalle está en `docs/MATRIZ_PRUEBAS.md`.
 
 ## 17. Referencias
 

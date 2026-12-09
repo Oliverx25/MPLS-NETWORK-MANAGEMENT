@@ -44,8 +44,8 @@ def test_linea_base_no_alerta_al_arrancar_y_si_tras_la_ventana(tmp_path):
     gestor.procesar(nodos, enlaces)
     assert base.contar_abiertos() == 1
     assert len(aviso.textos) == 1
-    assert "FALLA CRÍTICA" in aviso.textos[0]
-    assert "*Detección:* SNMP" in aviso.textos[0]
+    assert "ALERTA CRÍTICA" in aviso.textos[0]
+    assert "Detección: SNMP" in aviso.textos[0]
 
 
 def test_un_incidente_por_enlace_aunque_los_dos_extremos_caigan(tmp_path):
@@ -79,10 +79,15 @@ def test_recuperacion_avisa_una_vez_y_guarda_duracion(tmp_path):
     assert len(historial) == 1
     assert historial[0]["duracion_segundos"] is not None
     assert historial[0]["duracion_segundos"] >= 0
+    assert "T" in historial[0]["inicio"]
+    assert historial[0]["inicio"] not in aviso.textos[1]
     assert len(aviso.textos) == 2
-    assert "SERVICIO RECUPERADO" in aviso.textos[1]
-    assert "Volvió el enlace que estaba caído." in aviso.textos[1]
+    assert "ENLACE RESTABLECIDO" in aviso.textos[1]
+    assert "El enlace vuelve a estar operativo." in aviso.textos[1]
     assert "Duración:" in aviso.textos[1]
+    assert "Inicio:" in aviso.textos[1]
+    assert "Resolución:" in aviso.textos[1]
+    assert "Operativo (UP)" in aviso.textos[1]
 
 
 def test_admin_down_de_un_puerto_de_enlace(tmp_path):
@@ -134,7 +139,9 @@ def test_inalcanzable_abre_incidente_de_dispositivo_y_no_tumba_enlaces(tmp_path)
         assert sum(1 for fila in abiertos if fila["tipo"] == "servicio") == 2
         assert all(fila["notificacion_deteccion"] == "modo_prueba" for fila in abiertos)
         assert len(aviso.textos) == 10
-        assert all("CORTE DE COMUNICACIÓN" in texto for texto in aviso.textos)
+        assert sum("DISPOSITIVO INACCESIBLE" in texto for texto in aviso.textos) == 8
+        assert sum("no llega a su servidor" in texto for texto in aviso.textos) == 2
+        assert all("ALERTA CRÍTICA" not in texto for texto in aviso.textos)
     finally:
         sondeador.detener()
 
@@ -229,13 +236,12 @@ def test_telegram_urllib_guarda_message_id_y_el_error_http_no_borra_el_incidente
         assert fila["notificacion_deteccion"] == "entregado"
         assert fila["entregado_deteccion"] == 1
         assert fila["sid_deteccion"] == "91"
-        assert "*Incidente:*" in textos[0]
-        assert "Dispositivo:" in textos[0]
-        assert "Interfaz:" in textos[0]
-        assert "Enlace:" in textos[0]
-        assert "Estado:" in textos[0]
-        assert "*Detección:* SNMP" in textos[0]
-        assert "*Fecha:*" in textos[0]
+        assert "ALERTA CRÍTICA" in textos[0]
+        assert "INC-" in textos[0]
+        assert "Fuera de servicio (DOWN)" in textos[0]
+        assert "Detección: SNMP" in textos[0]
+        assert "PE1:ether3" in textos[0]
+        assert "P:ether2" in textos[0]
 
         modo["valor"] = "falso"
         rechazado = notificador.enviar("alerta")
@@ -288,8 +294,8 @@ def test_meta_guarda_el_id_y_el_error_400_no_marca_entregado(tmp_path, monkeypat
         assert not cuerpo["to"].startswith("521")
         assert cuerpo["type"] == "text"
         assert cuerpo["text"]["preview_url"] is False
-        assert "FALLA CRÍTICA" in cuerpo["text"]["body"]
-        assert "*Detección:* SNMP" in cuerpo["text"]["body"]
+        assert "ALERTA CRÍTICA" in cuerpo["text"]["body"]
+        assert "Detección: SNMP" in cuerpo["text"]["body"]
         if modo["valor"] == "exito":
             return 200, json.dumps(
                 {

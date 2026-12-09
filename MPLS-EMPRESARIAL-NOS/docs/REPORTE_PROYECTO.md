@@ -77,7 +77,7 @@ DHCP (RFC 2131) obtiene una dirección con Discover, Offer, Request y ACK. A la 
 
 Instalar Net-SNMP dentro del CHR obligaría a sustituir la imagen. El agente que ya trae RouterOS basta, y el NMS habla con él mediante PySNMP. Un `dnsmasq` aparte quedaría fuera del gateway que ya es el CE. La traducción se hace con `/ip firewall nat` porque dentro de RouterOS no hay nftables, y el filtro BGP `hacia-pe` ya rechaza lo que no es la LAN del cliente, así que el prefijo hacia `inet` no entra en la VPN.
 
-El sondeo vive en un hilo y la interfaz solo lee la última muestra. Así un navegador lento no retrasa la detección. El incidente se confirma con varias muestras seguidas para no avisar por un único timeout. El aviso de WhatsApp está en otro módulo: si Twilio no está configurado, la fila del incidente sigue existiendo y no se marca como entregada.
+El sondeo vive en un hilo y la interfaz solo lee la última muestra. Así un navegador lento no retrasa la detección. El incidente se confirma con varias muestras seguidas para no avisar por un único timeout. El aviso de WhatsApp está en otro módulo. El proveedor principal es la Cloud API de Meta. Si faltan sus credenciales, la fila del incidente sigue existiendo y el sondeo no se detiene.
 
 ## 6. Arquitectura
 
@@ -90,7 +90,7 @@ Sondeo (hilo, cada 5 s)  --  PySNMP UDP/161  --  8 CHR en 172.20.22.0/24
         |
         +-- SQLite (incidentes y avisos)
         |
-        +-- notificador (modo prueba, o Twilio si hay credenciales)
+        +-- notificador (Meta si WHATSAPP_PROVIDER=meta; si no, el orden anterior)
 
 pc / srv  -- DHCP en ether3 del CE --  LAN 10.10.10.0/24 o 10.20.20.0/24
 ce1 / ce-b1  -- NAT solo por ether4 --  inet (203.0.113.10 y 198.51.100.10)
@@ -142,7 +142,7 @@ El NMS lee el YAML, consulta los ocho CHR, clasifica interfaces y enlaces, y esc
 
 `clasificar_interfaz` devuelve `ADMIN_DOWN` cuando el admin es 2, antes de mirar el oper. `correlacionar_enlace` elige el peor estado de los dos extremos. `GestorIncidentes` cuenta muestras consecutivas. Con el umbral en 3, la tercera muestra mala abre la fila y la tercera buena la cierra. Hay una clave por enlace. `ether1` y la loopback no se vigilan.
 
-`crear_notificador` devuelve el modo prueba si `WHATSAPP_ENABLED` no es `true` o si falta alguna de las cuatro variables de Twilio. `NotificadorWhatsAppTwilio` solo pone `entregado` cuando el estado es `delivered` o `read`.
+`crear_notificador` elige el canal con `WHATSAPP_PROVIDER`. En este despliegue es `meta`. Si la variable está vacía, se conserva el orden anterior y CallMeBot tiene prioridad cuando hay apikey y teléfono. Meta no se respalda con CallMeBot. Un HTTP 200 con `messages[0].id` guarda el `wamid` y clasifica la solicitud como aceptada; no es entrega al teléfono. `NotificadorWhatsAppTwilio` solo pone `entregado` cuando el estado es `delivered` o `read`. Si faltan las credenciales de Meta, se registra el nombre de la variable y el ciclo SNMP continúa.
 
 `simular-falla-pe1-ether3.sh` deshabilita la interfaz por la API REST y registra un `trap` que la vuelve a habilitar. `ESPERA_CAIDA`, por defecto 0, duerme con la interfaz apagada los segundos que se le pasen, para que el umbral del NMS pueda cumplirse. `desplegar-mpls-nos.sh` termina con `docker compose -f nms/compose.yml up -d --build`. `destruir-mpls-nos.sh` hace el `down` de ese proyecto antes de destruir la topología, rechaza cualquier archivo que no declare `name: mpls-nos` y compara el número de contenedores de `mpls-empresa` antes y después.
 
@@ -159,7 +159,11 @@ Variables con efecto en el laboratorio, y su valor por defecto:
 | NMS_COMUNIDAD_SNMP | mpls-ro |
 | NMS_PUERTO | 8050, publicado en 127.0.0.1 |
 | NMS_GRAFANA_URL | http://127.0.0.1:3001 |
-| WHATSAPP_ENABLED | false |
+| WHATSAPP_ENABLED | true en este despliegue; si no es `true`, no se envía |
+| WHATSAPP_PROVIDER | `meta`. Vacío conserva la prioridad anterior de CallMeBot |
+| META_API_VERSION | `v25.0` en `.env`; si falta, el código usa `v21.0` |
+| META_PHONE_NUMBER_ID, META_WABA_ID, META_WHATSAPP_TO | En `nms/.env`. No se repiten aquí |
+| META_ACCESS_TOKEN | Token temporal de la app. No está en el repositorio y caduca |
 
 `nms/.env` no se versiona. El ejemplo está en `nms/.env.example`.
 
@@ -224,7 +228,7 @@ El agente de los ocho CHR responde a la comunidad de laboratorio y no responde a
 ## 15. Limitaciones
 
 - SNMPv3, traps y SNMP SET no están implementados.
-- Twilio no contestó. El aviso que sí salió es el de CallMeBot, en el incidente automático 2. La clave no está en este reporte. CallMeBot puede tardar en mostrar el mensaje en el teléfono aunque la API ya lo haya aceptado.
+- CallMeBot entregó el incidente 2 y después alcanzó el límite diario. El proveedor principal pasó a ser Meta WhatsApp Cloud API. No hay plantillas ni webhook: el texto libre solo sale en la ventana de 24 horas, y un HTTP 200 con `wamid` no demuestra que el teléfono lo mostró. El token temporal caduca. En la pasada de esta migración `META_ACCESS_TOKEN` no estaba en `nms/.env`, así que no se llamó a Graph y no se repitió la baja de `pe1 ether3`. El token no está en este reporte.
 - La renovación DHCP capturada se forzó con `SIGUSR1`. El T1 espontáneo de 300 s no se esperó.
 - El paquete `snmp` del anfitrión no está instalado, porque `sudo` pide contraseña.
 - El mapa de Grafana no incluye `inet`: no se regeneró. El health de Grafana sí respondió (OBS-01, parcial).
@@ -236,7 +240,7 @@ El agente de los ocho CHR responde a la comunidad de laboratorio y no responde a
 
 La L3VPN que ya estaba desplegada admite un sondeo SNMP de solo lectura sin cambiar las LAN ni la gestión, y sin tocar el laboratorio FRR. DHCP con reserva conserva las direcciones que la aplicación y Grafana esperan, y el DORA queda capturado. La traducción de la sucursal se queda en el CE: el contador de la regla se mueve con el HTTP hacia `inet` y no con el ping que cruza la VPN.
 
-El NMS distingue el inventario declarado del estado medido, confirma la falla con tres muestras y guarda el incidente aunque el mensajero esté en modo prueba. Eso se observó el 2026-12-07 con `pe1 ether3`: el incidente 1 duró 35 s y `ether3` volvió a operar. El 8 de diciembre el incidente 2 repitió esa baja con CallMeBot ya activo: los dos avisos quedaron entregados y el enlace volvió. Siguen pendientes la renovación DHCP al T1 de cinco minutos y el paquete `snmp` del anfitrión. El detalle está en `docs/MATRIZ_PRUEBAS.md`.
+El NMS distingue el inventario declarado del estado medido, confirma la falla con tres muestras y guarda el incidente aunque el mensajero esté en modo prueba o Meta rechace el aviso. Eso se observó el 2026-12-07 con `pe1 ether3`: el incidente 1 duró 35 s y `ether3` volvió a operar. El 8 de diciembre el incidente 2 repitió esa baja con CallMeBot: los dos avisos quedaron entregados y el enlace volvió. CallMeBot llegó a su límite diario y el canal principal pasó a la Cloud API de Meta. Siguen pendientes el token temporal en `nms/.env`, la confirmación en el teléfono, la renovación DHCP al T1 de cinco minutos y el paquete `snmp` del anfitrión. El detalle está en `docs/MATRIZ_PRUEBAS.md`.
 
 ## 17. Referencias
 
@@ -245,7 +249,7 @@ El NMS distingue el inventario declarado del estado medido, confirma la falla co
 3. R. Droms, «Dynamic Host Configuration Protocol», RFC 2131, 1997.
 4. P. Srisuresh y K. Egevang, «Traditional IP Network Address Translator», RFC 3022, 2001.
 5. MikroTik, documentación de RouterOS 7, secciones SNMP, DHCP Server e IP Firewall NAT. Consultada sobre la versión de imagen 7.24.5.
-6. Twilio, documentación del sandbox de WhatsApp (cuenta, alta del número, variables y ventana de conversación). En este trabajo no se llamó a la API.
+6. Meta, WhatsApp Cloud API, guía de inicio. <https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started>. El código usa mensajes `type=text` dentro de la ventana de 24 horas. Twilio permanece como alternativa y su sandbox no es el canal de este despliegue.
 7. Containerlab, documentación de la topología y de los extremos con MAC (`type: veth`). Versión usada: 0.83.0.
 8. Plotly, Dash 2.18 y dash-cytoscape 1.0.2. PySNMP 7.1.35.
 
@@ -2983,12 +2987,18 @@ NMS_CACHE_INDICES=60
 NMS_NOTIFICACION_REINTENTOS=2
 
 # Solo el valor true envía WhatsApp. Cualquier otro valor queda en modo prueba.
-WHATSAPP_ENABLED=false
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_WHATSAPP_FROM=
-TWILIO_WHATSAPP_TO=
+# El proveedor de este despliegue es meta. Si la variable falta, CallMeBot
+# conserva la prioridad anterior cuando hay apikey y teléfono.
+WHATSAPP_ENABLED=true
+WHATSAPP_PROVIDER=meta
+META_API_VERSION=v25.0
+META_PHONE_NUMBER_ID=000000000000000
+META_WABA_ID=000000000000000
+META_ACCESS_TOKEN=REEMPLAZAR_CON_TOKEN
+META_WHATSAPP_TO=520000000000
 ```
+
+El ejemplo usa un token ficticio. El código vigente del aviso, con Meta como proveedor principal, está en `nms/notifier.py`. Los listados de código de este anexo son el corte de cuando se pegaron.
 
 #### `nms/.dockerignore`
 

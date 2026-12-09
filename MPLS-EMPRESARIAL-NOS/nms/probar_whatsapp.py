@@ -58,6 +58,13 @@ def main() -> int:
     if resultado.codigo_http == 200 and resultado.sid:
         print("Meta aceptó la solicitud. La entrega al teléfono queda pendiente de confirmación.")
         return 0
+    if resultado.clasificacion == "permiso":
+        print("Causa: el token no tiene acceso a esa cuenta de WhatsApp Business.")
+        print("El POST usa META_PHONE_NUMBER_ID en la ruta. META_WABA_ID no se envía.")
+        print("Meta igual nombra el WABA en el error (#10) si el token es de otra app o de un usuario sin acceso.")
+        print("Genere el token temporal en la misma app que posee el número de prueba, con permiso whatsapp_business_messaging.")
+        print("El destino debe estar en la lista de permitidos. No reintente hasta corregir el token o el acceso.")
+        return 1
     print("La solicitud no fue aceptada. Revise el error clasificado, el token y la ventana de 24 h.")
     return 1
 

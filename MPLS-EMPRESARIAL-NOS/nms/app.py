@@ -129,6 +129,8 @@ def _aviso(fila: dict, fase: str) -> str:
         return "ventana de 24 h"
     if clasificacion == "autenticacion":
         return "token inválido"
+    if clasificacion == "permiso":
+        return "sin acceso a la cuenta"
     if clasificacion == "destinatario":
         return "destinatario no autorizado"
     if clasificacion == "limite":

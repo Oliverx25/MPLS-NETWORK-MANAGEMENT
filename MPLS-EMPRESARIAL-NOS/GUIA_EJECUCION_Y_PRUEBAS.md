@@ -899,6 +899,17 @@ docker compose -f observabilidad/compose.yml down
 containerlab destroy -t mpls-nos.clab.yml --cleanup
 ```
 
+## 7 bis. Aviso de WhatsApp del NMS
+
+El NMS no forma parte de los casos de la VPN. El proveedor principal de WhatsApp es la Cloud API de Meta, porque CallMeBot llegó al límite diario. El procedimiento, las variables y el comando de un solo mensaje de prueba están en [docs/GUIA_EJECUCION_Y_PRUEBAS.md](docs/GUIA_EJECUCION_Y_PRUEBAS.md) y en [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md). Desde este directorio:
+
+```bash
+docker compose -f nms/compose.yml up -d --build
+docker compose -f nms/compose.yml exec nms python probar_whatsapp.py
+```
+
+Ese comando no imprime el token. La baja de `pe1 ether3` solo se lanza si Meta aceptó el mensaje de prueba (HTTP 200 y `wamid`). El `trap` del script vuelve a dejar la interfaz activa.
+
 ## 8. Resultados medidos
 
 Registro del 2026-12-03 en esta VM. CHR 7.24.5, licencia free, sin KVM anidado. Los valores de etiqueta pueden cambiar en otro despliegue. El patrón (métrica 31/71/101, empresas separadas, PHP en P2) es el que tiene que repetirse.

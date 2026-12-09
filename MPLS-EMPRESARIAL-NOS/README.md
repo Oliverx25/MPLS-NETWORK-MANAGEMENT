@@ -148,7 +148,11 @@ Grafana, del mismo modo, es <http://127.0.0.1:3001>. El enlace «Grafana» de la
 
 ### WhatsApp
 
-El aviso sale por Twilio y está separado del registro del incidente. Sin las cuatro variables `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` y `TWILIO_WHATSAPP_TO`, o con `WHATSAPP_ENABLED` distinto de `true`, el proceso queda en modo prueba y no declara el mensaje entregado. En la prueba del 2026-12-07 no había credenciales y no se envió WhatsApp. Los seis pasos para hacerlo, cuando existan, están en [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md).
+El aviso sale por la API oficial de Meta (WhatsApp Cloud API) y está separado del registro del incidente. CallMeBot dejó de ser el proveedor principal porque alcanzó su límite diario. Sigue en el código como alternativa, igual que Twilio, y no se usa de respaldo mientras `WHATSAPP_PROVIDER=meta`.
+
+Si `WHATSAPP_PROVIDER` está vacío, se conserva el comportamiento anterior: CallMeBot cuando hay apikey y teléfono. Con `WHATSAPP_ENABLED` distinto de `true` no se envía nada. Un HTTP 200 de Meta con `wamid` significa que la solicitud fue aceptada, no que el teléfono ya la recibió.
+
+Las variables viven en `nms/.env` (no se versiona): `WHATSAPP_ENABLED`, `WHATSAPP_PROVIDER`, `META_API_VERSION`, `META_PHONE_NUMBER_ID`, `META_WABA_ID`, `META_ACCESS_TOKEN` y `META_WHATSAPP_TO`. El token temporal de la app caduca. El número destino tiene que estar autorizado en la app de prueba. Los mensajes `type=text` solo salen dentro de la ventana de 24 horas. El detalle y el comando de prueba están en [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md). Referencia: [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started).
 
 ### Pruebas, problemas y limitaciones
 
@@ -166,4 +170,4 @@ Problemas encontrados y cómo quedaron:
 - La ventana corta de `scripts/simular-falla-pe1-ether3.sh` no daba para las tres muestras del incidente. `ESPERA_CAIDA` alarga esa espera. El valor por defecto sigue en 0. El `trap` restaura `ether3` aunque el script falle.
 - No hay `pandoc` ni `weasyprint` en el anfitrión. El reporte queda en Markdown, sin PDF.
 
-Limitaciones que se mantienen: no hay SNMPv3, traps ni SNMP SET. La renovación DHCP capturada es la de `SIGUSR1`, no el T1 espontáneo de 300 s. El paquete `snmp` del anfitrión no está instalado. El mapa de Grafana no dibuja `inet`. WhatsApp real no se envió.
+Limitaciones que se mantienen: no hay SNMPv3, traps ni SNMP SET. La renovación DHCP capturada es la de `SIGUSR1`, no el T1 espontáneo de 300 s. El paquete `snmp` del anfitrión no está instalado. El mapa de Grafana no dibuja `inet`. Meta no confirma la entrega al teléfono (no hay webhook) y el texto libre caduca fuera de la ventana de 24 horas. El token temporal hay que renovarlo.

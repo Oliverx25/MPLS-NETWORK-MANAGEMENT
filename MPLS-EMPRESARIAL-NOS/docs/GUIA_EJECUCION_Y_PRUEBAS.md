@@ -75,6 +75,12 @@ docker compose -f nms/compose.yml up -d --build
 curl -fsS -D - -o /dev/null http://127.0.0.1:8050/
 curl -fsS http://127.0.0.1:3001/api/health
 docker logs mpls-nos-nms-nms-1 2>&1 | grep 'Sondeo SNMP'
+docker compose -f nms/compose.yml exec nms python probar_whatsapp.py
+```
+
+`probar_whatsapp.py` envía un solo mensaje por el proveedor activo. Con `WHATSAPP_PROVIDER=meta` el destino es `META_WHATSAPP_TO`. No imprime el token. Si Meta responde HTTP 200 y un `wamid`, la solicitud quedó aceptada; la llegada al teléfono la confirma quien recibe. Si falta `META_ACCESS_TOKEN`, el comando sale con error y no llama a Graph: el sondeo SNMP sigue. No repetir el envío. La caída de `pe1 ether3` solo se hace después de esa aceptación:
+
+```bash
 ESPERA_CAIDA=35 bash scripts/simular-falla-pe1-ether3.sh
 ```
 
@@ -84,7 +90,7 @@ Hay que esperar varios ciclos de 5 s antes de la falla, para tener línea base, 
 python3 - << 'PY'
 import sqlite3
 c = sqlite3.connect("nms/datos/nms.sqlite")
-for fila in c.execute("select id, estado, tipo, enlace, inicio, recuperacion, duracion_segundos, notificacion_deteccion, entregado_deteccion, notificacion_recuperacion, entregado_recuperacion from incidentes"):
+for fila in c.execute("select id, estado, tipo, enlace, inicio, recuperacion, duracion_segundos, notificacion_deteccion, sid_deteccion, entregado_deteccion, notificacion_recuperacion, sid_recuperacion, entregado_recuperacion from incidentes"):
     print(fila)
 PY
 ```
@@ -97,7 +103,7 @@ Pruebas unitarias, dentro de la imagen:
 docker run --rm --entrypoint pytest mpls-nos-nms:local -q --tb=line tests
 ```
 
-Resultado de esta pasada: `36 passed`.
+Resultado de la pasada del 8 de diciembre por la noche, dentro de la imagen y con el código montado: `72 passed` en `nms/tests`. Los cinco fragmentos de `tests/infra/test_fragmentos_rsc.py` también pasaron.
 
 ## Apagar solo este laboratorio
 
@@ -109,4 +115,4 @@ Baja el proyecto `mpls-nos-nms` y el de observabilidad, destruye únicamente una
 
 ## Evidencias que faltan
 
-El comando y lo que debería verse están en la checklist de [MATRIZ_PRUEBAS.md](MATRIZ_PRUEBAS.md). Resumen: credenciales Twilio y un envío real, la renovación DHCP esperando el T1 de 300 s, `sudo apt-get install snmp` cuando haya contraseña, regenerar el mapa de Grafana para que aparezca `inet`, y el PDF del reporte si se instala `pandoc` o `weasyprint`. En este anfitrión `command -v pandoc` y `command -v weasyprint` no devolvieron ruta.
+El comando y lo que debería verse están en la checklist de [MATRIZ_PRUEBAS.md](MATRIZ_PRUEBAS.md). Resumen: pegar `META_ACCESS_TOKEN` en `nms/.env` (el temporal caduca), confirmar en el teléfono el mensaje de prueba y, solo entonces, la caída de `pe1 ether3`; la renovación DHCP esperando el T1 de 300 s; `sudo apt-get install snmp` cuando haya contraseña; regenerar el mapa de Grafana para que aparezca `inet`; y el PDF del reporte si se instala `pandoc` o `weasyprint`. En este anfitrión `command -v pandoc` y `command -v weasyprint` no devolvieron ruta.

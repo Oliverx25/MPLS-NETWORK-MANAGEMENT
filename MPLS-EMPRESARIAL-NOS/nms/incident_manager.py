@@ -19,6 +19,7 @@ from snmp_manager import MuestraNodo
 
 
 def formato_duracion(segundos: float | None) -> str:
+    """Duración de la bitácora. WhatsApp usa otra presentación."""
     if segundos is None:
         return "en curso"
     total = max(0, int(segundos))
@@ -161,6 +162,8 @@ class GestorIncidentes:
             aviso = {
                 **campos,
                 "estado_observado": "recuperado",
+                "estado_operativo": campos.get("estado_observado"),
+                "inicio": (fila or {}).get("inicio"),
                 "severidad": (fila or {}).get("severidad") or campos.get("severidad"),
                 "tipo": (fila or {}).get("tipo") or campos.get("tipo"),
                 "dispositivo": (fila or {}).get("dispositivo") or campos.get("dispositivo"),
@@ -181,7 +184,9 @@ class GestorIncidentes:
             enlace=campos.get("enlace"),
             estado=campos.get("estado_observado") or "",
             marca_tiempo=marca,
-            duracion=formato_duracion(duracion) if fase == "recuperacion" else None,
+            inicio=campos.get("inicio") if fase == "recuperacion" else None,
+            duracion_segundos=duracion if fase == "recuperacion" else None,
+            estado_operativo=campos.get("estado_operativo") if fase == "recuperacion" else None,
             severidad=campos.get("severidad"),
             tipo=campos.get("tipo"),
         )

@@ -12,6 +12,9 @@ El 210 es la cola del propio CallMeBot: el mensaje quedó aceptado.
 Meta, con HTTP 200 y messages[0].id, guarda el wamid y clasifica la solicitud
 como aceptada. Eso no es la entrega al teléfono. Twilio solo si el estado
 consultado es delivered o read. Telegram solo si ok es true y hay message_id.
+
+El texto visible lo construye notification_formatter. Los tres proveedores
+de WhatsApp envían ese mismo cuerpo.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
-from alertas import LECTURA, TITULO, nivel_de_alerta, resumen_alerta
+from notification_formatter import formatear_mensaje
 
 REGISTRO = logging.getLogger("nms.aviso")
 
@@ -43,54 +46,6 @@ class ResultadoAviso:
     error: str | None
     clasificacion: str
     codigo_http: int | None = None
-
-
-def _etiqueta_incidente(identificador: int | str) -> str:
-    texto = str(identificador).strip()
-    if texto.upper().startswith("INC-"):
-        return texto
-    return f"INC-{texto}"
-
-
-def formatear_mensaje(
-    *,
-    fase: str,
-    identificador: int | str,
-    dispositivo: str | None,
-    interfaz: str | None,
-    enlace: str | None,
-    estado: str,
-    marca_tiempo: str,
-    duracion: str | None = None,
-    severidad: str | None = None,
-    tipo: str | None = None,
-) -> str:
-    """Texto del aviso con el marcado nativo de WhatsApp.
-
-    Los valores salen del incidente. La severidad es la clasificación que
-    el gestor ya produce.
-    """
-    nivel = nivel_de_alerta(fase, severidad, tipo, estado)
-    if fase == "recuperacion":
-        encabezado = "✅ *SERVICIO RESTABLECIDO*"
-    else:
-        encabezado = "🚨 *ALERTA DE RED MPLS*"
-    lineas = [
-        encabezado,
-        resumen_alerta(fase, severidad, tipo, estado),
-        f"*Incidente:* {_etiqueta_incidente(identificador)}",
-        f"*Dispositivo:* {dispositivo or '—'}",
-        f"*Interfaz:* {interfaz or '—'}",
-        f"*Enlace:* {enlace or '—'}",
-        f"*Estado:* {LECTURA.get(estado, estado)}",
-        f"*Severidad:* {TITULO[nivel]}",
-        "*Detección:* SNMP",
-        f"*Fecha:* {marca_tiempo}",
-    ]
-    if fase == "recuperacion":
-        lineas.append(f"*Duración:* {duracion or '—'}")
-    lineas.append("NMS | MPLS Enterprise")
-    return "\n".join(lineas)
 
 
 def _limpiar(texto: str | None, secreto: str) -> str | None:
@@ -347,6 +302,7 @@ class NotificadorWhatsAppMeta:
     _TIMEOUT_LECTURA = 10.0
     _HOST = "graph.facebook.com"
     _AUTH = {190, 102, 463, 467}
+    _PERMISO = {10}
     _POLITICA = {131047}
     _DESTINO = {131026, 131030, 131021, 133010}
     _LIMITE = {4, 17, 32, 613, 80007, 130429, 131048, 131056}
@@ -499,6 +455,13 @@ class NotificadorWhatsAppMeta:
         bajo = (mensaje or "").lower()
         if http == 401 or codigo_error in self._AUTH:
             return "autenticacion", False
+        if (
+            codigo_error in self._PERMISO
+            or "paid message account" in bajo
+            or "cannot access" in bajo
+            or "does not have permission" in bajo
+        ):
+            return "permiso", False
         if codigo_error in self._POLITICA or "re-engagement" in bajo:
             return "politica", False
         if http == 429 or codigo_error in self._LIMITE:

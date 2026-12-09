@@ -24,8 +24,9 @@ Las siglas de la L3VPN (MPLS, OSPF, LDP, BGP, VRF, RD, RT, PHP, BFD, CHR) y el r
 | REST | La API HTTP de RouterOS en el puerto 80. El script de falla la usa para deshabilitar `ether3`. La detección del NMS es SNMP, no esta API. |
 | SQLite | El archivo `nms/datos/nms.sqlite`, con incidentes y avisos. No se versiona. |
 | Dash | El marco de la interfaz, versión 2.18.2, con Cytoscape 1.0.2 para el mapa. |
-| Twilio | El proveedor previsto para WhatsApp. Sin credenciales el notificador no lo llama. |
-| WhatsApp | El canal de aviso. En este laboratorio lo entrega CallMeBot. El modo prueba no es una entrega. |
+| Twilio | Proveedor alternativo de WhatsApp. Solo entra si `WHATSAPP_PROVIDER=twilio` y las credenciales están completas. |
+| CallMeBot | Proveedor alternativo. Fue el canal principal hasta alcanzar el límite diario. No se usa de respaldo mientras el proveedor es `meta`. |
+| WhatsApp | El canal de aviso. El proveedor principal es la Cloud API de Meta. Un HTTP 200 con `wamid` es aceptación de la solicitud, no entrega al teléfono. El modo prueba no envía. |
 | Grafana | El tablero en `127.0.0.1:3001`. Su health respondió. Su mapa no incluye `inet`. |
 | inet | Nodo de prueba con `203.0.113.10` y `198.51.100.10`, sin reenvío entre las dos interfaces. |
 | Containerlab | El orquestador del laboratorio. El nombre es `mpls-nos`. El paralelo `mpls-empresa` no se toca. |

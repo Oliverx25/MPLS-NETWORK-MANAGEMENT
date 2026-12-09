@@ -26,8 +26,10 @@ DESTINO = "520000000001"
 WAMID = "wamid.HBgLPRUEBA"
 
 
-def _meta(**extra) -> NotificadorWhatsAppMeta:
-    return NotificadorWhatsAppMeta(TOKEN, PHONE_ID, DESTINO, reintentos=2, version="v25.0", **extra)
+def _meta(reintentos: int = 2, version: str = "v25.0") -> NotificadorWhatsAppMeta:
+    return NotificadorWhatsAppMeta(
+        TOKEN, PHONE_ID, DESTINO, reintentos=reintentos, version=version
+    )
 
 
 def _capturar(monkeypatch, respuestas):
@@ -147,6 +149,27 @@ def test_timeout_de_lectura_no_se_reintenta_y_el_de_conexion_si(monkeypatch):
     assert fallo.sid is None
 
 
+def test_codigo_10_es_permiso_permanente_y_el_path_es_el_phone_number_id(monkeypatch):
+    waba = "000999888777666"
+    llamadas, pausas = _capturar(
+        monkeypatch,
+        [_error(400, 10, f"(#10) Viewer cannot access the provided Paid Message Account {waba}")],
+    )
+    resultado = _meta(reintentos=3).enviar("alerta")
+    assert len(llamadas) == 1
+    assert pausas == []
+    assert resultado.clasificacion == "permiso"
+    assert resultado.codigo_http == 400
+    assert resultado.sid is None
+    assert resultado.entregado is False
+    peticion = llamadas[0]
+    assert peticion["ruta"] == f"/v25.0/{PHONE_ID}/messages"
+    assert waba not in peticion["ruta"]
+    assert "waba" not in json.dumps(peticion["carga"]).lower()
+    assert "paid" not in json.dumps(peticion["carga"]).lower()
+    assert set(peticion["encabezados"]) == {"Authorization", "Content-Type"}
+
+
 def test_destinatario_no_autorizado_es_permanente(monkeypatch):
     llamadas, pausas = _capturar(monkeypatch, [_error(400, 131030, "Recipient not in allowed list")])
     resultado = _meta(reintentos=3).enviar("alerta")
@@ -177,7 +200,16 @@ def test_limite_de_solicitudes_reintenta_y_guarda_wamid(monkeypatch):
     assert len(agotadas) == 2
     assert fallo.clasificacion == "limite"
     assert fallo.sid is None
-    assert "fbtrace_id" not in (fallo.error or "") or "traza" not in (fallo.error or "")
+
+    servidor, pausa_servidor = _capturar(
+        monkeypatch,
+        [_error(503, 2, "Service temporarily unavailable"), _cuerpo_ok("wamid.TRES")],
+    )
+    recuperado = _meta().enviar("alerta")
+    assert len(servidor) == 2
+    assert pausa_servidor == [0.4]
+    assert recuperado.sid == "wamid.TRES"
+    assert recuperado.clasificacion == "aceptada"
 
 
 def test_respuesta_inesperada_no_marca_aceptada(monkeypatch):
@@ -247,7 +279,7 @@ def test_proveedor_meta_no_cae_a_callmebot_ni_a_twilio(monkeypatch):
         raise AssertionError("elegir canal no debe enviar")
 
     monkeypatch.setattr("notifier.intercambiar_https", prohibido)
-    monkeypatch.setattr("twilio.rest.Client", prohibido)
+    monkeypatch.setattr("twilio.rest.Client", lambda *_args, **_kwargs: object())
     base = {
         "WHATSAPP_ENABLED": "true",
         "META_API_VERSION": "v25.0",

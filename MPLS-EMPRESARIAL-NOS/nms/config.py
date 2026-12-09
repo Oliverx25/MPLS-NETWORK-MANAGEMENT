@@ -85,6 +85,7 @@ class Configuracion:
     telegram_token: str
     telegram_chat_id: str
     reintentos_aviso: int
+    zona_notificacion: str
     cache_indices_segundos: float
     ruta_topologia: Path
     ruta_anotaciones: Path
@@ -154,6 +155,7 @@ class Configuracion:
             f"intervalo={self.intervalo}s concurrencia={self.concurrencia} "
             f"host={self.host} puerto={self.puerto} whatsapp={aviso} "
             f"canal={canal}{meta} telegram={telegram} "
+            f"zona={self.zona_notificacion} "
             f"grafana={self.url_grafana}"
         )
 
@@ -202,6 +204,7 @@ def cargar_configuracion(entorno: dict[str, str] | None = None) -> Configuracion
         telegram_token=_texto(entorno, "TELEGRAM_BOT_TOKEN", ""),
         telegram_chat_id=_texto(entorno, "TELEGRAM_CHAT_ID", ""),
         reintentos_aviso=max(1, _entero(entorno, "NMS_NOTIFICACION_REINTENTOS", 2)),
+        zona_notificacion=_texto(entorno, "NMS_NOTIFICATION_TIMEZONE", "America/Mexico_City"),
         cache_indices_segundos=_decimal(entorno, "NMS_CACHE_INDICES", 60),
         ruta_topologia=_ruta(_texto(entorno, "NMS_TOPOLOGIA", str(CARPETA_REPO / "mpls-nos.clab.yml"))),
         ruta_anotaciones=_ruta(

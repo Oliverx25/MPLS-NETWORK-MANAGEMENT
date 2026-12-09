@@ -55,28 +55,39 @@ ESPERA_CAIDA=35 bash scripts/simular-falla-pe1-ether3.sh
 
 ## Notificaciones
 
-El registro del incidente no depende de que el aviso salga. El texto sigue siendo el de la alerta MPLS: identificador, dispositivo, interfaz, enlace, estado, detección SNMP y hora; en la recuperación, también la duración.
+El registro del incidente no depende de que el aviso salga. El texto lleva el incidente real: dispositivo, interfaz, enlace, estado, severidad, detección SNMP y fecha; en la recuperación, también la duración. En WhatsApp va en negrita con asteriscos.
 
-El canal de la entrega es WhatsApp por CallMeBot. Con `CALLMEBOT_APIKEY` y `CALLMEBOT_PHONE` en `nms/.env`, una falla confirmada de un enlace abre el incidente y envía el aviso. El 8 de diciembre la baja de `pe1 ether3` dejó los dos avisos del incidente 2 como entregados.
+El proveedor principal es la API oficial de Meta (WhatsApp Cloud API). CallMeBot se sustituyó porque alcanzó el límite diario de mensajes. Sigue disponible como alternativa, igual que Twilio, y no se usa de respaldo mientras `WHATSAPP_PROVIDER=meta`.
 
-El orden es: CallMeBot, si `WHATSAPP_ENABLED=true` y el proveedor es `callmebot` (o el proveedor está vacío y hay apikey y teléfono); si no, Meta, si está configurado; si no, Twilio, si está configurado; si no, Telegram, si está configurado; si no, modo prueba.
-
-### WhatsApp (CallMeBot)
-
-1. Copiar `nms/.env.example` a `nms/.env`. `WHATSAPP_ENABLED=true` y `WHATSAPP_PROVIDER=callmebot` ya vienen puestos.
-2. Pegar en `CALLMEBOT_APIKEY` la apikey que CallMeBot envió por WhatsApp. No pegarla en el chat. No versionar `nms/.env`.
-3. Rellenar `CALLMEBOT_PHONE` solo con dígitos y código de país, sin `+` y sin espacios. La forma es 521 seguido de 10 dígitos.
-4. Reiniciar solo el NMS: `docker compose -f nms/compose.yml up -d --build`.
-5. El aviso queda entregado solo si CallMeBot responde HTTP 200 y el texto contiene «message sent», «message queued» o «queued». Si el cuerpo dice error o el HTTP no es 200, no se marca entregado y el incidente sigue registrado.
+Si `WHATSAPP_PROVIDER` está vacío, se conserva el comportamiento anterior: CallMeBot cuando hay apikey y teléfono; si no, Meta; si no, Twilio; si no, Telegram; si no, modo prueba. Con `WHATSAPP_ENABLED` distinto de `true` no se envía.
 
 ### WhatsApp (API de Meta)
 
-Respaldo. No es el canal de la entrega mientras CallMeBot esté listo.
+Es el canal de este despliegue. La guía oficial está en <https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started>.
 
-1. Crear la app en developers.facebook.com, añadir el producto WhatsApp y copiar el token temporal y el identificador del número de prueba.
-2. Registrar el celular propio para recibir el código y escribirle «hola» a ese número de prueba para abrir la ventana de 24 horas. El token temporal caduca en unas 24 h.
-3. En `nms/.env` (no se versiona), rellenar `META_WHATSAPP_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID` y `META_WHATSAPP_TO` (solo dígitos). Dejar `WHATSAPP_PROVIDER` vacío o poner `meta`. Poner `WHATSAPP_ENABLED=true`. Reiniciar solo el NMS: `docker compose -f nms/compose.yml up -d --build`.
-4. El aviso queda entregado solo si Graph responde HTTP 200 y trae `messages[0].id`. Ese id se guarda donde iría el SID. Si Meta responde error (ventana de 24 h o token caducado), no se marca entregado y el incidente sigue registrado.
+1. En la app de Meta, añadir el producto WhatsApp. En la configuración de la API aparecen el identificador del número de prueba y el de la cuenta de WhatsApp Business. Van en `META_PHONE_NUMBER_ID` y `META_WABA_ID`.
+2. Generar el token temporal de la app. Pegarlo solo en `META_ACCESS_TOKEN` dentro de `nms/.env`. Caduca (el temporal de la consola suele durar unas 24 horas). No pegarlo en el chat ni en la documentación. `nms/.env` no se versiona.
+3. Registrar el celular que va a recibir los avisos en la lista de números permitidos de la app de prueba. Sin eso Meta rechaza al destinatario.
+4. Escribirle un mensaje a ese número de prueba para abrir la ventana de 24 horas. Los avisos son de tipo texto y solo salen dentro de esa ventana. Fuera de ella haría falta una plantilla, y no está implementada.
+5. En `nms/.env`, dejar `WHATSAPP_ENABLED=true`, `WHATSAPP_PROVIDER=meta`, `META_API_VERSION` (en este despliegue `v25.0`) y `META_WHATSAPP_TO` con el destino en dígitos, sin `+` y sin espacios. Si `META_API_VERSION` falta, el código usa `v21.0`.
+6. Reiniciar solo el NMS para que lea el entorno: `docker compose -f nms/compose.yml up -d --force-recreate`. Si también cambió el código: `docker compose -f nms/compose.yml up -d --build`.
+7. Un mensaje de prueba, una sola vez:
+
+```bash
+docker compose -f nms/compose.yml exec nms python probar_whatsapp.py
+```
+
+El texto es fijo: «Integración exitosa», la frase de que el NMS está conectado a Meta y «Sistema de administración de redes operativo». El destino es `META_WHATSAPP_TO`. La salida muestra el código HTTP y el `wamid` si Meta aceptó la solicitud. No muestra el token.
+
+Meta marca la solicitud como aceptada cuando responde HTTP 200 y devuelve `messages[0].id` (el `wamid`). Eso no es la entrega al teléfono: no hay webhook que confirme `delivered` o `read`. La fila del incidente se guarda aunque el envío falle. Un token inválido (HTTP 401 o código 190), un token sin acceso a la cuenta (código 10), un destinatario no autorizado (131026, 131030) o la ventana cerrada (131047) no se reintentan. El código 10 pide generar el token en la misma app que tiene el número de prueba. Un límite (HTTP 429) o un fallo transitorio del servidor sí, con una pausa corta. Un timeout de lectura no se reintenta, para no duplicar el aviso.
+
+### WhatsApp (CallMeBot)
+
+Alternativa. No entra mientras `WHATSAPP_PROVIDER=meta`, aunque la apikey y el teléfono sigan en `nms/.env`.
+
+1. Poner `WHATSAPP_PROVIDER=callmebot`, `WHATSAPP_ENABLED=true`, `CALLMEBOT_APIKEY` y `CALLMEBOT_PHONE` (solo dígitos, con código de país).
+2. Reiniciar solo el NMS: `docker compose -f nms/compose.yml up -d --force-recreate`.
+3. El aviso queda entregado solo si CallMeBot responde HTTP 200 y el texto contiene «message sent», «message queued» o «queued». Si el cuerpo dice error o el HTTP no es 200, no se marca entregado y el incidente sigue registrado. CallMeBot tiene un cupo diario; por eso dejó de ser el proveedor principal.
 
 ### Telegram (respaldo)
 

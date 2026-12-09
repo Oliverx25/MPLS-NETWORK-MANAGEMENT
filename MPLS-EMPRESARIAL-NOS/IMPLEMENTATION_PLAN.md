@@ -50,7 +50,8 @@ Documentación: `README.md`, `docs/MANUAL_USUARIO.md`, `docs/MANUAL_TECNICO.md`,
 
 ### Sigue pendiente
 
-- Twilio: WAP-01 y WAP-02. No hay credenciales y no se envió WhatsApp.
+- Meta es el proveedor principal de WhatsApp (`WHATSAPP_PROVIDER=meta`). CallMeBot queda alternativo porque llegó al límite diario y no respalda a Meta. Falta pegar `META_ACCESS_TOKEN` en `nms/.env`, recrear solo el NMS y lanzar una vez `docker compose -f nms/compose.yml exec nms python probar_whatsapp.py`. Sin HTTP 200 y `wamid` no se repite la caída de `pe1 ether3`.
+- Twilio sigue en el código y solo entra con `WHATSAPP_PROVIDER=twilio`.
 - Renovación DHCP espontánea al T1 de 300 s. La captura existente es Request/ACK por `SIGUSR1`.
 - Paquete `snmp` del anfitrión (`sudo` pide contraseña).
 - Mapa de Grafana sin `inet` (OBS-01). El health sí respondió.
